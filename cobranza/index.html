@@ -462,6 +462,7 @@ tr:hover td{background:#f5f8ff}
   <p style="font-size:13px;color:var(--text2);margin-bottom:20px">Subi el PDF del dia para actualizar la cartera. Las promesas se conservan siempre.</p>
   <div id="role-note" class="role-note" style="background: var(--greenbg); color: var(--green); border: 1px solid rgba(26, 122, 60, 0.2); border-radius: 5px; padding: 9px 13px; font-family: var(--mono); font-size: 11px; margin-bottom: 16px;">Administrador - acceso completo. Sube PDFs y gestiona carteras.</div>
   <div id="gerente-panel" style="display:none;margin-bottom:20px"></div>
+  <div id="accesos-panel" style="display:none;margin-bottom:20px"></div>
   <div class="drop-zone" id="drop-zone" onclick="dropClick()">
     <span style="font-size:28px;margin-bottom:8px;display:block">📄</span>
     <p style="font-size:14px;font-weight:500;margin-bottom:3px" id="drop-lbl">Arrastra el PDF aqui o haz clic</p>
@@ -806,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261105-2';
+var APP_VERSION='20261203-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1142,6 +1143,7 @@ function entrarConUsuario(u){
   document.getElementById('main-header').style.display='flex';
   document.getElementById('user-lbl').textContent='👤 '+u.nombre;
   if(USER.rol==='admin')document.getElementById('btn-alerta').style.display='';
+  registrarAcceso('login',null);
   loadData().then(function(){
     if(!aplicarParamsURL())renderHome();
     startSync();
@@ -2466,8 +2468,8 @@ function renderHome(){
   if(USER&&USER.rol==='admin'){rn.style.cssText='background:var(--greenbg);color:var(--green);border:1px solid rgba(26,122,60,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent='Administrador - acceso completo. Sube PDFs y gestiona carteras.';}
   else if(USER&&USER.rol==='gerente'){rn.style.cssText='background:var(--purplebg,#f3e8ff);color:var(--purple,#7c3aed);border:1px solid rgba(124,58,237,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent='Gerente — Vista global y análisis IA';}
   else{rn.style.cssText='background:var(--bluebg);color:var(--blue);border:1px solid rgba(26,85,160,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent=(USER?USER.nombre:'') + ' - Registra promesas y visitas en tu cartera';}
-  if(USER&&(USER.rol==='gerente'||USER.rol==='admin')){document.getElementById('home-zone').classList.add('wide');_renderGerentePanel();}
-  else{document.getElementById('home-zone').classList.remove('wide');var gp=document.getElementById('gerente-panel');if(gp)gp.style.display='none';}
+  if(USER&&(USER.rol==='gerente'||USER.rol==='admin')){document.getElementById('home-zone').classList.add('wide');_renderGerentePanel();renderAccesos();}
+  else{document.getElementById('home-zone').classList.remove('wide');var gp=document.getElementById('gerente-panel');if(gp)gp.style.display='none';var ap=document.getElementById('accesos-panel');if(ap)ap.style.display='none';}
   var dz=document.getElementById('drop-zone');
   dz.className='drop-zone'+(canUpload()?'':' disabled');
   document.getElementById('drop-lbl').textContent=canUpload()?'Arrastra el PDF aqui o haz clic':'Inicia sesion para subir PDFs';
@@ -2506,12 +2508,73 @@ function getVisibles(){
     return USER.carteras.some(function(c){var cc=c.toUpperCase().replace(/[^A-Z0-9]/g,'');return idc.includes(cc)||cc.includes(idc)||emp.includes(cc)||cc.includes(emp.substring(0,6));});
   });
 }
+// ══ MONITOR DE CONEXIONES ══
+// Cada inicio de sesion y cada cartera abierta queda en cobranza_accesos (sin PIN ni codigo).
+// Para no llenar la tabla con recargas, se anota a lo sumo una vez cada 20 min por evento/cartera.
+function registrarAcceso(evento,cartId){
+  try{
+    if(!supa||!USER||!USER.nombre)return;
+    var k='acc::'+USER.nombre+'::'+evento+'::'+(cartId||''),now=Date.now();
+    var prev=+(localStorage.getItem(k)||0);
+    if(now-prev<20*60*1000)return;
+    localStorage.setItem(k,String(now));
+    var ua=navigator.userAgent||'',disp=/iPhone|iPad|Android|Mobile/i.test(ua)?'📱 Móvil':'💻 Compu';
+    supa.from('cobranza_accesos').insert({nombre:USER.nombre,rol:USER.rol||null,evento:evento,cartera_id:cartId||null,dispositivo:disp})
+      .then(function(r){if(r&&r.error){console.error('registrarAcceso:',r.error);localStorage.removeItem(k);}});
+  }catch(e){console.error('registrarAcceso:',e);}
+}
+var ACC_RANGO='hoy';
+function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function setAccRango(r){ACC_RANGO=r;renderAccesos();}
+async function renderAccesos(){
+  var pn=document.getElementById('accesos-panel');
+  if(!pn||!supa||!USER||(USER.rol!=='gerente'&&USER.rol!=='admin'))return;
+  pn.style.display='';
+  var d=new Date();d.setHours(0,0,0,0);
+  if(ACC_RANGO==='ayer')d.setDate(d.getDate()-1);
+  if(ACC_RANGO==='7d')d.setDate(d.getDate()-6);
+  var hasta=null;if(ACC_RANGO==='ayer'){hasta=new Date(d);hasta.setDate(hasta.getDate()+1);}
+  var q=supa.from('cobranza_accesos').select('nombre,rol,evento,cartera_id,dispositivo,created_at').gte('created_at',d.toISOString()).order('created_at',{ascending:false}).limit(2000);
+  if(hasta)q=q.lt('created_at',hasta.toISOString());
+  var r;try{r=await _withTimeout(q,8000);}catch(e){r=null;}
+  var btn=function(v,l){return '<button class="btn btn-sm '+(ACC_RANGO===v?'btn-g':'btn-ghost')+'" onclick="setAccRango(\''+v+'\')">'+l+'</button>';};
+  var head='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span style="font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">👥 Quién se conectó a Cobranza</span><div style="display:flex;gap:6px">'+btn('hoy','Hoy')+btn('ayer','Ayer')+btn('7d','7 días')+'</div></div>';
+  if(!r||r.error){pn.innerHTML='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">'+head+'<div style="font-size:12px;color:var(--text3)">No se pudo cargar el registro de conexiones.</div></div>';return;}
+  var vis=getVisibles(),todas=vis.length>=Object.keys(CARTERAS).length;
+  var per={};
+  (r.data||[]).forEach(function(x){
+    var p=per[x.nombre]||(per[x.nombre]={nombre:x.nombre,rol:x.rol,ultima:x.created_at,primera:x.created_at,veces:0,carts:{},disp:{}});
+    if(x.created_at<p.primera)p.primera=x.created_at;
+    if(x.evento==='login')p.veces++;
+    if(x.cartera_id)p.carts[x.cartera_id]=1;
+    if(x.dispositivo)p.disp[x.dispositivo]=1;
+  });
+  var lista=Object.keys(per).map(function(k){return per[k];});
+  // Gerente limitado a sus sucursales: solo ve a quienes trabajaron en sus carteras
+  if(!todas)lista=lista.filter(function(p){return Object.keys(p.carts).some(function(c){return vis.indexOf(c)!==-1;});});
+  lista.sort(function(a,b){return b.ultima.localeCompare(a.ultima);});
+  var fh=function(iso){var t=new Date(iso);var hh=t.toLocaleTimeString('es-HN',{hour:'numeric',minute:'2-digit'});return ACC_RANGO==='7d'?t.toLocaleDateString('es-HN',{day:'2-digit',month:'short'})+' '+hh:hh;};
+  var nomCart=function(id){return (CARTERAS[id]&&CARTERAS[id].empresa)||id;};
+  var filas=lista.map(function(p){
+    var cs=Object.keys(p.carts).filter(function(c){return todas||vis.indexOf(c)!==-1;}).map(nomCart);
+    return '<tr><td style="padding:6px 8px;font-weight:500">'+escH(p.nombre)+'<div style="font-size:10px;color:var(--text3);font-family:var(--mono)">'+escH(p.rol||'')+' '+Object.keys(p.disp).join(' ')+'</div></td>'+
+      '<td style="padding:6px 8px;font-size:12px">'+(cs.length?cs.map(esc).join('<br>'):'<span style="color:var(--text3)">Solo entró, no abrió cartera</span>')+'</td>'+
+      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;white-space:nowrap">'+fh(p.primera)+'</td>'+
+      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;white-space:nowrap">'+fh(p.ultima)+'</td>'+
+      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;text-align:center">'+(p.veces||1)+'</td></tr>';
+  }).join('');
+  pn.innerHTML='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">'+head+(lista.length?
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border)"><th style="padding:6px 8px">Persona</th><th style="padding:6px 8px">Tiendas que abrió</th><th style="padding:6px 8px">Primera</th><th style="padding:6px 8px">Última</th><th style="padding:6px 8px;text-align:center">Entradas</th></tr></thead><tbody>'+filas+'</tbody></table></div>'+
+    '<div style="font-size:10px;color:var(--text3);margin-top:6px;font-family:var(--mono)">'+lista.length+' persona(s) · registro desde el 03/12/2026</div>'
+    :'<div style="font-size:12px;color:var(--text3)">Nadie se ha conectado en este periodo.</div>')+'</div>';
+}
 function openCartera(id){
   if(!CARTERAS[id])return;
   if(getVisibles().indexOf(id)===-1){alert('No tenes acceso a esta cartera.');return;}
   // Limpiar caches de la cartera anterior
   if(CURRENT && CURRENT!==id) limpiarCacheCartera(CURRENT);
   CURRENT=id;CURRENT_TAB=null;
+  registrarAcceso('cartera',id);
   loadChatEstado().then(function(){if(CURRENT===id)refreshSoft(id);}); // refresca puntos de no-leido en 2do plano
   document.getElementById('home-zone').style.display='none';
   document.getElementById('proy-zone').style.display='none';
