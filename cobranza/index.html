@@ -8227,7 +8227,9 @@ function _renderProySiguiente(cartId,container,mesKey,semKey){
 
   var items=[];
   cl.forEach(function(c){
-    if(c.tramo==='INACTIVO')return;
+    var _pU=PROYECCIONES[cartId+'::'+c.nombre+'::'+semKey];
+    var esUbicado=c.tramo==='INACTIVO'&&!!(_pU&&_pU.ubicado);
+    if(c.tramo==='INACTIVO'&&!esUbicado)return;
     // Cliente comprado el mismo mes que se está proyectando: ya pagó su prima, todavía no
     // acumula ninguna cuota — no debe aparecer proyectado a pagar ese mes.
     var ffCompra=parseHNDate(c.fecha_factura);
@@ -8256,7 +8258,7 @@ function _renderProySiguiente(cartId,container,mesKey,semKey){
     var _mc=calcMoraCliente(c,cartId);
     var moraVal=_mc&&_mc.diferencia>0?_mc.diferencia:0;
     var esAdelantado=p&&p.adelantado===true;
-    items.push({c:c,p:p,proy:proy,mora:mora,moraVal:moraVal,esAdelantado:esAdelantado,diaAsesor:diaAsesor,montoAsesor:montoAsesor,cuotasTrans:cuotasTrans,saldoEsperado:saldoEsperado,pagoEsperado:pagoEsperado});
+    items.push({c:c,ubicado:esUbicado,p:p,proy:proy,mora:mora,moraVal:moraVal,esAdelantado:esAdelantado,diaAsesor:diaAsesor,montoAsesor:montoAsesor,cuotasTrans:cuotasTrans,saldoEsperado:saldoEsperado,pagoEsperado:pagoEsperado});
   });
   items.sort(function(a,b){return a.c.nombre.localeCompare(b.c.nombre,'es');});
   PROY_SIG_ITEMS[cartId]=items;
@@ -8285,6 +8287,7 @@ function _renderProySiguiente(cartId,container,mesKey,semKey){
   html+='<div><div style="font-size:16px;font-weight:700">Proyección '+nextMonthName+'</div>';
   html+='<div style="font-family:var(--mono);font-size:10px;color:var(--text3)">'+items.length+' clientes activos · '+HOY.toLocaleDateString('es-HN')+'</div></div>';
   html+='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">';
+  if(!isLocked)html+='<button class="btn btn-ghost btn-sm" style="color:var(--purple)" onclick="abrirClienteUbicado(\''+escCart+'\',\''+semKey+'\')">📍 Cliente ubicado</button>';
   html+='<button class="btn btn-ghost btn-sm" onclick="downloadProySigPDF(\''+escCart+'\')">⬇ PDF</button>';
   if(isAdmin||isGerente)html+='<button class="btn btn-ghost btn-sm" style="color:var(--green)" onclick="downloadProySigExcel(\''+escCart+'\')">⬇ Excel</button>';
   if(cierre){
@@ -8360,7 +8363,9 @@ function _renderProySiguiente(cartId,container,mesKey,semKey){
     var montoInput=isLocked
       ?'<span style="font-family:var(--mono);font-size:11px;font-weight:700;color:var(--green)">L '+fmt(it.pagoEsperado)+'</span>'
       :'<input type="number" class="proy-inp" style="width:90px;text-align:right;'+(it.montoAsesor?'color:var(--green);font-weight:700':'')+'" value="'+montoVal+'" placeholder="'+fmt(c.cuota)+'" onblur="onProxMesMontoSave(\''+escCart+'\',\''+cN+'\',\''+semKey+'\',this.value)" onkeydown="if(event.key===\'Enter\'){event.preventDefault();this.blur();}">';
-    var tramoCell=it.mora&&it.mora.tramo&&it.mora.tramo!=='MES'
+    var tramoCell=it.ubicado
+      ?'<span title="Cliente inactivo (+180d) ubicado e incluido en la proyección" style="font-family:var(--mono);font-size:9px;color:var(--purple);background:var(--bg3);padding:1px 5px;border-radius:3px;font-weight:700">📍 UBICADO</span>'+(isLocked?'':' <span title="Quitar de la proyección" style="cursor:pointer;color:var(--text3);font-size:11px" onclick="quitarClienteUbicado(\''+escCart+'\',\''+cN+'\',\''+semKey+'\')">✕</span>')
+      :it.mora&&it.mora.tramo&&it.mora.tramo!=='MES'
       ?'<span style="font-family:var(--mono);font-size:9px;color:var(--red);background:var(--redbg);padding:1px 5px;border-radius:3px">'+it.mora.tramo+'</span>'
       :it.esAdelantado?'<span style="font-family:var(--mono);font-size:9px;color:var(--blue);background:var(--bluebg);padding:1px 5px;border-radius:3px">ADELANT.</span>'
       :'<span style="font-family:var(--mono);font-size:9px;color:var(--green)">AL DÍA</span>';
@@ -8430,12 +8435,53 @@ async function onProxMesMontoSave(cartId,nombre,semKey,val){
   var mesKey=PROY_SIG_MES[cartId]||_curMesKey();
   if(pane)_renderProySiguiente(cartId,pane,mesKey,semKey);
 }
+// ── Cliente ubicado: incluir en la proyección a un cliente INACTIVO (+180d) que se logró localizar ──
+function abrirClienteUbicado(cartId,semKey){
+  var data=CARTERAS[cartId];if(!data)return;
+  var inact=(data.clientes||[]).filter(function(c){
+    if(c.tramo!=='INACTIVO')return false;
+    var p=PROYECCIONES[cartId+'::'+c.nombre+'::'+semKey];
+    return !(p&&p.ubicado);
+  }).sort(function(a,b){return a.nombre.localeCompare(b.nombre,'es');});
+  var old=document.getElementById('ubicado-modal');if(old)old.remove();
+  var m=document.createElement('div');
+  m.id='ubicado-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9000;display:flex;align-items:center;justify-content:center;padding:20px';
+  var rows=inact.map(function(c){
+    return '<div class="ubic-row" data-n="'+esc2(c.nombre.toLowerCase())+'" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 4px;border-bottom:1px solid #eee">'
+      +'<div><div style="font-weight:600;font-size:13px">'+esc2(c.nombre)+'</div>'
+      +'<div style="font-family:monospace;font-size:10px;color:#777">Saldo L '+fmt(c.saldo)+' · Cuota L '+fmt(c.cuota)+' · Últ. pago '+(c.ultimo_pago||'--')+'</div></div>'
+      +'<button class="btn btn-sm" style="background:#22a050;color:#fff;border:none;white-space:nowrap" onclick="agregarClienteUbicado(\''+esc(cartId)+'\',\''+esc(c.nombre)+'\',\''+semKey+'\')">📍 Agregar</button></div>';
+  }).join('');
+  m.innerHTML='<div style="background:#fff;border-radius:12px;padding:20px;max-width:520px;width:100%;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 8px 32px rgba(0,0,0,.25)">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><div style="font-size:16px;font-weight:700">📍 Cliente ubicado</div>'
+    +'<button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'ubicado-modal\').remove()">✕</button></div>'
+    +'<div style="font-size:11px;color:#666;margin-bottom:10px">Clientes inactivos (+180 días sin pagar). Al agregar uno, entra a la proyección de este mes para ponerle día y monto.</div>'
+    +'<input type="text" placeholder="🔍 Buscar..." oninput="var q=this.value.trim().toLowerCase();document.querySelectorAll(\'#ubicado-modal .ubic-row\').forEach(function(r){r.style.display=(!q||r.dataset.n.indexOf(q)>=0)?\'\':\'none\';})" style="padding:8px 12px;border:1px solid #ccc;border-radius:8px;font-size:13px;margin-bottom:8px">'
+    +'<div style="overflow-y:auto;flex:1">'+(rows||'<div style="padding:20px;text-align:center;color:#888;font-size:12px">No hay clientes inactivos en esta cartera.</div>')+'</div></div>';
+  m.addEventListener('click',function(e){if(e.target===m)m.remove();});
+  document.body.appendChild(m);
+}
+async function agregarClienteUbicado(cartId,nombre,semKey){
+  var m=document.getElementById('ubicado-modal');if(m)m.remove();
+  await saveProyeccion(cartId,nombre,semKey,{ubicado:true});
+  var pane=document.getElementById('tp-PROY_SIGUIENTE');
+  var mesKey=PROY_SIG_MES[cartId]||_curMesKey();
+  if(pane)_renderProySiguiente(cartId,pane,mesKey,semKey);
+  setTimeout(function(){var inp=document.getElementById('proy-sig-search-'+cartId);if(inp){inp.value=nombre;filtrarProySig(cartId);}},50);
+}
+async function quitarClienteUbicado(cartId,nombre,semKey){
+  await saveProyeccion(cartId,nombre,semKey,{ubicado:false});
+  var pane=document.getElementById('tp-PROY_SIGUIENTE');
+  var mesKey=PROY_SIG_MES[cartId]||_curMesKey();
+  if(pane)_renderProySiguiente(cartId,pane,mesKey,semKey);
+}
 var PROY_PIN_UNLOCK={};  // {cartId: true} — acceso temporal por PIN esta sesión
 
 async function cerrarMes(cartId,mesKey,semKey){
   var nextNom=_mesKeyToNom(mesKey);
   var items=PROY_SIG_ITEMS[cartId]||[];
-  var activos=items.filter(function(it){return !it.mora||it.mora.tramo!=='INACTIVO';});
+  var activos=items.filter(function(it){return it.ubicado||!it.mora||it.mora.tramo!=='INACTIVO';});
   var faltanDia=activos.filter(function(it){return !it.diaAsesor;}).length;
   var faltanMonto=activos.filter(function(it){return !it.montoAsesor;}).length;
   var avisoFaltantes='';
@@ -8444,7 +8490,7 @@ async function cerrarMes(cartId,mesKey,semKey){
   }
   if(!confirm('¿Guardar la Proyección de '+nextNom+'?'+avisoFaltantes+'\n\nUna vez guardada quedará bloqueada.\nPuedes compartir la clave de acceso con asesores autorizados.'))return;
   var pin=String(Math.floor(100000+Math.random()*900000));
-  var snap=items.map(function(it){return {nombre:it.c.nombre,saldo:it.c.saldo,cuota:it.c.cuota,cuotasTrans:it.cuotasTrans,saldoEsperado:it.saldoEsperado,diaAsesor:it.diaAsesor,montoAsesor:it.montoAsesor,mora:it.mora?it.mora.tramo:null,moraVal:it.moraVal};});
+  var snap=items.map(function(it){return {nombre:it.c.nombre,saldo:it.c.saldo,cuota:it.c.cuota,cuotasTrans:it.cuotasTrans,saldoEsperado:it.saldoEsperado,diaAsesor:it.diaAsesor,montoAsesor:it.montoAsesor,mora:it.ubicado?'UBICADO':(it.mora?it.mora.tramo:null),ubicado:it.ubicado||undefined,moraVal:it.moraVal};});
   if(supa){
     var r=await supa.from('cierre_proyeccion').upsert({cartera_id:cartId,mes_key:mesKey,cerrado_por:(USER&&USER.nombre)||'admin',cerrado_at:new Date().toISOString(),datos:snap,pin_editor:pin},{onConflict:'cartera_id,mes_key'});
     if(r.error){alert('Error al guardar:\n'+r.error.message);return;}
