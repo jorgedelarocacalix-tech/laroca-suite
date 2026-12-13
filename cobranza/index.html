@@ -807,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261213-1';
+var APP_VERSION='20261213-2';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1089,6 +1089,7 @@ window.addEventListener('load',async function(){
 
 // ══ PIN ══
 function initPinPad(){
+  if(window._pinPadOk)return;window._pinPadOk=1;
   var pad=document.getElementById('pin-pad');
   function handle(e){
     e.preventDefault();e.stopPropagation();
@@ -2540,6 +2541,64 @@ function _accPing(){
   }catch(e){}
 }
 if(!_accPingT)_accPingT=setInterval(_accPing,ACC_PING_MIN*60*1000);
+// ── Aviso de inactividad: tras 5 min sin clic/tecla en la app, sale un aviso en pantalla
+// "¿Sigues trabajando?" con cuenta regresiva de 60 s; si no responde, se cierra la sesion.
+// No aplica al admin ni al dueño. Cada aviso/cierre queda en cobranza_accesos para el Monitoreo.
+var INACT_MIN=5,INACT_SEG=60,_inactCuenta=null,_inactT=null;
+function _inactAplica(){
+  if(!USER||USER.rol==='admin')return false;
+  if(USER.codigo==='v_jor'||USER.codigo==='7777')return false;
+  return true;
+}
+function _inactLog(evento){
+  try{if(supa&&USER&&USER.nombre)supa.from('cobranza_accesos').insert({nombre:USER.nombre,rol:USER.rol||null,evento:evento,cartera_id:CURRENT||null}).then(function(){});}catch(e){}
+}
+function _inactCheck(){
+  if(!_inactAplica()){_inactOcultar();return;}
+  if(_inactCuenta!==null)return;
+  if(Date.now()-_accUltInter>=INACT_MIN*60*1000)_inactMostrar();
+}
+function _inactMostrar(){
+  var ov=document.getElementById('inact-ov');
+  if(!ov){
+    ov=document.createElement('div');ov.id='inact-ov';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px';
+    ov.innerHTML='<div style="background:var(--bg2);border-radius:12px;padding:26px 24px;max-width:380px;width:100%;text-align:center;box-shadow:var(--shadow2)">'+
+      '<div style="font-size:34px;margin-bottom:6px">⏰</div>'+
+      '<div style="font-size:18px;font-weight:600;margin-bottom:8px">¿Sigues trabajando?</div>'+
+      '<div style="font-size:13px;color:var(--text2);margin-bottom:6px">Llevas más de '+INACT_MIN+' minutos sin actividad en la app.</div>'+
+      '<div style="font-size:13px;color:var(--text2);margin-bottom:14px">Si hiciste <b>llamadas</b>, enviaste <b>mensajes</b> o tienes <b>promesas</b> por registrar, actualízalas ahora.</div>'+
+      '<div style="font-family:var(--mono);font-size:12px;color:var(--red,#b91c1c);margin-bottom:16px">La sesión se cerrará en <b id="inact-seg">'+INACT_SEG+'</b> s</div>'+
+      '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+
+      '<button class="btn btn-g" style="padding:10px 18px" onclick="inactSigo()">✅ Sí, sigo trabajando</button>'+
+      '<button class="btn btn-ghost" style="padding:10px 18px" onclick="inactCerrar(false)">Cerrar sesión</button></div></div>';
+    document.body.appendChild(ov);
+  }
+  ov.style.display='flex';
+  _inactCuenta=INACT_SEG;
+  var lbl=document.getElementById('inact-seg');if(lbl)lbl.textContent=_inactCuenta;
+  _inactLog('inactivo');
+  var fin=Date.now()+INACT_SEG*1000;
+  clearInterval(_inactT);
+  _inactT=setInterval(function(){
+    var s=Math.max(0,Math.ceil((fin-Date.now())/1000));
+    var l=document.getElementById('inact-seg');if(l)l.textContent=s;
+    if(s<=0)inactCerrar(true);
+  },1000);
+}
+function _inactOcultar(){clearInterval(_inactT);_inactT=null;_inactCuenta=null;var ov=document.getElementById('inact-ov');if(ov)ov.style.display='none';}
+function inactSigo(){_inactOcultar();_accUltInter=Date.now();_inactLog('sigue');}
+function inactCerrar(auto){
+  _inactLog(auto?'cierre_inactivo':'cierre_manual');
+  _inactOcultar();
+  initPinPad();
+  stopSync();USER=null;CARTERAS={};PROMESAS={};CURRENT=null;CURRENT_TAB=null;PIN_VAL='';renderPin();
+  document.getElementById('pin-err').textContent=auto?'Sesión cerrada por inactividad':'';
+  ['main-header','home-zone','dash-zone','back-btn'].forEach(function(id){var e=document.getElementById(id);if(e)e.style.display='none';});
+  var pz=document.getElementById('proy-zone');if(pz)pz.style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+}
+setInterval(_inactCheck,15000);
 function _fmtMin(m){if(!m)return '0m';var h=Math.floor(m/60),r=m%60;return (h?h+'h ':'')+(r||!h?r+'m':'');}
 function _fmtHora(iso){return new Date(iso).toLocaleTimeString('es-HN',{hour:'numeric',minute:'2-digit'});}
 function _fmtDia(iso){return new Date(iso).toLocaleDateString('es-HN',{weekday:'short',day:'2-digit',month:'short'});}
@@ -2565,12 +2624,14 @@ async function renderAccesos(){
   var vis=getVisibles(),todas=vis.length>=Object.keys(CARTERAS).length;
   var nomCart=function(id){return (CARTERAS[id]&&CARTERAS[id].empresa)||id||'';};
   var per={};
-  function P(n,rol){return per[n]||(per[n]={nombre:n,rol:rol,ult:null,carts:{},disp:{},entradas:0,pings:0,activos:0,gest:[],dias:{}});}
-  function D(p,iso){var k=_diaKey(iso);return p.dias[k]||(p.dias[k]={k:k,ini:iso,fin:iso,pings:0,activos:0,entradas:0,gest:[]});}
+  function P(n,rol){return per[n]||(per[n]={nombre:n,rol:rol,ult:null,carts:{},disp:{},entradas:0,pings:0,activos:0,avisos:0,cierres:0,gest:[],dias:{}});}
+  function D(p,iso){var k=_diaKey(iso);return p.dias[k]||(p.dias[k]={k:k,ini:iso,fin:iso,pings:0,activos:0,entradas:0,avisos:0,cierres:0,gest:[]});}
   function toca(p,dd,iso){if(iso<dd.ini)dd.ini=iso;if(iso>dd.fin)dd.fin=iso;if(!p.ult||iso>p.ult)p.ult=iso;}
   (r.data||[]).forEach(function(x){
     var p=P(x.nombre,x.rol),dd=D(p,x.created_at);toca(p,dd,x.created_at);
     if(x.evento==='login'){p.entradas++;dd.entradas++;}
+    if(x.evento==='inactivo'){p.avisos++;dd.avisos++;}
+    if(x.evento==='cierre_inactivo'){p.cierres++;dd.cierres++;}
     if(x.evento==='ping'){p.pings++;dd.pings++;if(x.interactuo){p.activos++;dd.activos++;}}
     if(x.cartera_id)p.carts[x.cartera_id]=1;
     if(x.dispositivo)p.disp[x.dispositivo]=1;
@@ -2605,6 +2666,7 @@ async function renderAccesos(){
       return '<div style="padding:8px 10px;margin:6px 0;background:var(--bg3);border-radius:6px;font-size:12px">'+
         '<div style="font-weight:600;margin-bottom:3px">'+_fmtDia(dd.ini)+' · conectado de '+_fmtHora(dd.ini)+' a '+_fmtHora(dd.fin)+(dd.entradas?' · '+dd.entradas+' entrada(s)':'')+'</div>'+
         '<div style="font-family:var(--mono);font-size:11px;color:var(--text2)">App abierta: '+tm(dd.pings)+' · usándola: '+tm(dd.activos)+' · quieta: '+tm(dd.pings-dd.activos)+' · '+dd.gest.length+' gestión(es)</div>'+
+        (dd.avisos?'<div style="font-size:11px;color:var(--amber);margin-top:2px">⏰ '+dd.avisos+' aviso(s) de inactividad'+(dd.cierres?' · '+dd.cierres+' sesión(es) cerrada(s) por no responder':'')+'</div>':'')+
         (gl.length?'<div style="margin-top:5px;max-height:160px;overflow:auto">'+gl.map(function(g){return '<div style="font-size:11px"><span style="font-family:var(--mono);color:var(--text3)">'+_fmtHora(g.at)+'</span> · '+escH(g.t)+' · '+escH(g.cli||'')+' <span style="color:var(--text3)">('+escH(nomCart(g.c))+')</span></div>';}).join('')+'</div>'
           :'<div style="margin-top:4px;font-size:11px;color:var(--amber)">Sin comentarios, promesas ni proyecciones este día.</div>')+
         '</div>';
@@ -2613,7 +2675,7 @@ async function renderAccesos(){
       '<td style="'+td+';font-size:12px">'+(cs.length?cs.map(escH).join('<br>'):'<span style="color:var(--text3)">No abrió cartera</span>')+'</td>'+
       '<td style="'+td+';font-family:var(--mono);font-size:11px;white-space:nowrap">'+(p.pings?_fmtMin(p.pings*ACC_PING_MIN)+'<div style="color:var(--text3)">usándola '+_fmtMin(p.activos*ACC_PING_MIN)+'</div>':'—')+'</td>'+
       '<td style="'+td+';font-family:var(--mono);font-size:11px;text-align:center">'+p.gest.length+(ultG?'<div style="color:var(--text3)">últ. '+_fmtHora(ultG)+'</div>':'')+'</td>'+
-      '<td style="'+td+';font-size:12px">'+estado(p)+'<div style="font-size:10px;color:var(--blue)">ver detalle ▾</div></td></tr>'+
+      '<td style="'+td+';font-size:12px">'+estado(p)+(p.avisos?'<div style="font-size:10px;color:var(--amber)">⏰ '+p.avisos+' aviso(s)'+(p.cierres?', '+p.cierres+' cierre(s)':'')+'</div>':'')+'<div style="font-size:10px;color:var(--blue)">ver detalle ▾</div></td></tr>'+
       '<tr id="accdet-'+i+'" style="'+(ACC_ABIERTO[i]?'':'display:none')+'"><td colspan="5" style="padding:0 8px 8px">'+dias+'</td></tr>';
   }).join('');
   var th='padding:6px 8px';
