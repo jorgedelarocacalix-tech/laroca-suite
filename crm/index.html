@@ -693,6 +693,23 @@ function getActiveVendorsForPool(pool){
     return false;
   });
 }
+// Ruleta compartida (Supabase: crm_ruleta + rpc ruleta_siguiente). Mismo turno que usa Messenger en el servidor.
+var RR_SRV={};
+function ruletaRpc(poolId,avanzar){
+  return fetch(SB_URL+'/rest/v1/rpc/ruleta_siguiente',{method:'POST',headers:{'Content-Type':'application/json','apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY},body:JSON.stringify({p_pool:poolId,p_avanzar:!!avanzar})})
+    .then(function(r){return r.ok?r.json():null;}).then(function(d){if(d&&!d.error)RR_SRV[poolId]=d;return d&&!d.error?d:null;}).catch(function(){return null;});
+}
+var _rrCargando=false;
+function cargarRuletaSrv(){
+  if(_rrCargando)return;_rrCargando=true;
+  Promise.all(VENDOR_POOLS.map(function(p){return ruletaRpc(p.id,false);})).then(function(){_rrCargando=false;if(typeof renderKanban==='function'&&document.getElementById('cp-kb'))renderKanban();});
+}
+function assignNextVendorSrv(pool){
+  return ruletaRpc(pool.id,true).then(function(d){
+    if(d)return d.siguiente?{name:d.siguiente}:null;
+    return assignNextVendor(pool); // sin conexión: turno local de respaldo
+  });
+}
 function assignNextVendor(pool){
   var vendors=getActiveVendorsForPool(pool);
   if(!vendors.length)return null;
@@ -2568,12 +2585,14 @@ function buildKBVendCounts(){
 }
 function buildRRPanel(){
   var h='<div style="margin-top:14px;background:#fff;border:1.5px solid var(--border);border-radius:12px;padding:14px 16px;box-shadow:var(--shadow);">';
-  h+='<div style="font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">⚡ Rotación de asignación (Round-Robin)</div>';
+  h+='<div style="font-size:11px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;">⚡ Rotación de asignación (Round-Robin) — compartida con Messenger</div>';
   h+='<div style="display:flex;flex-wrap:wrap;gap:10px;">';
   var st=getRRState();
+  if(!Object.keys(RR_SRV).length)cargarRuletaSrv();
   VENDOR_POOLS.forEach(function(pool){
-    var vendors=getActiveVendorsForPool(pool);
-    var last=st[pool.id]||'';
+    var srv=RR_SRV[pool.id];
+    var vendors=srv?(srv.vendedores||[]).map(function(n){return{name:n};}):getActiveVendorsForPool(pool);
+    var last=srv?(srv.ultimo||''):(st[pool.id]||'');
     var lastIdx=-1;for(var i=0;i<vendors.length;i++){if(vendors[i].name===last){lastIdx=i;break;}}
     var nextIdx=(lastIdx+1)%Math.max(1,vendors.length);
     // Count ALL leads assigned to each vendor (regardless of leadCartera)
@@ -2913,14 +2932,16 @@ function openAddLead(){
     var prevDiv=document.createElement('div');prevDiv.style.cssText='padding:10px 14px;background:#f0fff4;border:1.5px solid #9ae6b4;border-radius:10px;font-size:12px;color:#276749;margin-bottom:16px;display:flex;align-items:center;gap:8px;';
     function updatePreview(){
       var pool=getPoolById(selEmp.value);
-      var vendors=pool?getActiveVendorsForPool(pool):[];
-      var st=getRRState();var last=pool?st[pool.id]||'':'';
-      var lastIdx=-1;if(vendors.length){for(var i=0;i<vendors.length;i++){if(vendors[i].name===last){lastIdx=i;break;}}}
-      var nextIdx=(lastIdx+1)%Math.max(1,vendors.length);
-      var nextV=vendors.length?vendors[nextIdx]:null;
+      var srv=pool?RR_SRV[pool.id]:null;
+      var vendors=srv?(srv.vendedores||[]).map(function(n){return{name:n};}):(pool?getActiveVendorsForPool(pool):[]);
+      var nextV=srv?(srv.siguiente?{name:srv.siguiente}:null):null;
+      if(!srv){var st=getRRState();var last=pool?st[pool.id]||'':'';
+        var lastIdx=-1;if(vendors.length){for(var i=0;i<vendors.length;i++){if(vendors[i].name===last){lastIdx=i;break;}}}
+        nextV=vendors.length?vendors[(lastIdx+1)%vendors.length]:null;}
       prevDiv.innerHTML='<span style="font-size:16px;">👤</span><span>'+(nextV?'Se asignará a <strong>'+nextV.name+'</strong> ('+vendors.length+' vendedor'+(vendors.length>1?'es':'')+' activo'+(vendors.length>1?'s':'')+')':'<span style="color:#c53030;">Sin vendedores activos en este pool — se guardará sin asignar</span>')+'</span>';
     }
-    selEmp.onchange=updatePreview;updatePreview();
+    selEmp.onchange=function(){updatePreview();var p=getPoolById(selEmp.value);if(p)ruletaRpc(p.id,false).then(updatePreview);};updatePreview();
+    var _p0=getPoolById(selEmp.value);if(_p0)ruletaRpc(_p0.id,false).then(updatePreview);
     body.appendChild(prevDiv);
   } else {
     // Board 'nuevos' (todos los roles) o vendedor en facebook: se asigna a quien lo ingresa
@@ -2933,16 +2954,16 @@ function openAddLead(){
   sb.onclick=function(){
     var nombre=inp['nombre'].value.trim();if(!nombre){toast('Ingresa el nombre','err');inp['nombre'].focus();return;}
     if(!DB.newLeads)DB.newLeads=[];
-    var assigned,poolCart='';
-    if(isVend){
-      assigned={name:CU.name};poolCart=(CU.cartera&&CU.cartera[0])||'';
-    } else {
-      var pool=getPoolById(selEmp.value);
-      assigned=pool?assignNextVendor(pool):null;
-      poolCart=pool?pool.carteras[0]:'';
-    }
+    if(sb.disabled)return;
+    var pool=isVend?null:getPoolById(selEmp.value);
+    var pAsig=isVend?Promise.resolve({name:CU.name}):(pool?assignNextVendorSrv(pool):Promise.resolve(null));
+    sb.disabled=true;sb.textContent='Asignando…';
+    pAsig.then(function(assigned){
+    var poolCart=isVend?((CU.cartera&&CU.cartera[0])||''):(pool?pool.carteras[0]:'');
     var newLead={id:'lead_'+Date.now(),nombre:nombre,telefono:inp['telefono'].value,fechaContacto:inp['fechaContacto'].value,fuente:sel.value,producto:inp['producto'].value,leadCol:'nl',kbComments:[],createdBy:CU.name,createdAt:new Date().toLocaleDateString('es-HN'),assignedTo:assigned?assigned.name:'',leadCartera:poolCart};
     DB.newLeads.push(newLead);saveDB();saveLeadToSB(newLead);regActividad('lead-nuevo',nombre,'leads',sel.value+(assigned?' → '+assigned.name:''));ov.remove();activeBoard='nuevos';renderKanban();toast(nombre+' agregado'+(assigned?' → '+assigned.name:'')+(assigned?'':'  (sin asignar)'),'ok');
+    if(pool)ruletaRpc(pool.id,false);
+    });
   };
   body.appendChild(sb);box.appendChild(hdr);box.appendChild(body);ov.appendChild(box);document.body.appendChild(ov);
 }
@@ -4166,7 +4187,7 @@ function waRenderList(){
     +'<div class="wa-ci-info">'
     +'<div class="wa-ci-nm"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(c.nombre||c.telefono)+'</span>'
     +canalBadge
-    +(esMessenger?'':(c.bot_activo===false?'<span title="Atiende un vendedor'+(c.traspaso_motivo?': '+waEsc(c.traspaso_motivo):'')+'" style="font-size:9px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">👤</span>':'<span title="Atiende el bot" style="font-size:9px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">🤖</span>'))
+    +(esMessenger?(c.atendido_por?'<span title="Asignado por ruleta'+(c.traspaso_motivo?': '+waEsc(c.traspaso_motivo):'')+'" style="font-size:9px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">👤 '+waEsc(c.atendido_por)+'</span>':''):(c.bot_activo===false?'<span title="Atiende un vendedor'+(c.traspaso_motivo?': '+waEsc(c.traspaso_motivo):'')+'" style="font-size:9px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">👤</span>':'<span title="Atiende el bot" style="font-size:9px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">🤖</span>'))
     +(sc?'<span class="wa-stbadge '+sc+'">'+sl+'</span>':'')
     +'</div>'
     +'<div class="wa-ci-msg">'+(c.ultimo_mensaje||'')+'</div>'
