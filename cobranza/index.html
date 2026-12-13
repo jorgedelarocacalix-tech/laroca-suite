@@ -807,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261203-1';
+var APP_VERSION='20261213-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -2523,9 +2523,27 @@ function registrarAcceso(evento,cartId){
       .then(function(r){if(r&&r.error){console.error('registrarAcceso:',r.error);localStorage.removeItem(k);}});
   }catch(e){console.error('registrarAcceso:',e);}
 }
-var ACC_RANGO='hoy';
+var ACC_RANGO='hoy',ACC_ABIERTO={};
 function escH(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-function setAccRango(r){ACC_RANGO=r;renderAccesos();}
+function setAccRango(r){ACC_RANGO=r;ACC_ABIERTO={};renderAccesos();}
+function toggleAcc(i){ACC_ABIERTO[i]=!ACC_ABIERTO[i];var el=document.getElementById('accdet-'+i);if(el)el.style.display=ACC_ABIERTO[i]?'':'none';}
+// ── Presencia: cada 5 min, si la app esta abierta en pantalla, se anota un "ping".
+// interactuo=true si la persona hizo clic/tecleo/deslizo en esos 5 min (si no, la app estaba abierta pero quieta).
+var ACC_PING_MIN=5,_accUltInter=Date.now(),_accPingT=null;
+['click','keydown','touchstart','scroll','input'].forEach(function(ev){document.addEventListener(ev,function(){_accUltInter=Date.now();},{passive:true,capture:true});});
+function _accPing(){
+  try{
+    if(!supa||!USER||!USER.nombre||document.visibilityState!=='visible')return;
+    var ua=navigator.userAgent||'',disp=/iPhone|iPad|Android|Mobile/i.test(ua)?'📱 Móvil':'💻 Compu';
+    supa.from('cobranza_accesos').insert({nombre:USER.nombre,rol:USER.rol||null,evento:'ping',cartera_id:CURRENT||null,dispositivo:disp,
+      interactuo:(Date.now()-_accUltInter)<ACC_PING_MIN*60*1000}).then(function(r){if(r&&r.error)console.error('ping:',r.error);});
+  }catch(e){}
+}
+if(!_accPingT)_accPingT=setInterval(_accPing,ACC_PING_MIN*60*1000);
+function _fmtMin(m){if(!m)return '0m';var h=Math.floor(m/60),r=m%60;return (h?h+'h ':'')+(r||!h?r+'m':'');}
+function _fmtHora(iso){return new Date(iso).toLocaleTimeString('es-HN',{hour:'numeric',minute:'2-digit'});}
+function _fmtDia(iso){return new Date(iso).toLocaleDateString('es-HN',{weekday:'short',day:'2-digit',month:'short'});}
+function _diaKey(iso){var t=new Date(iso);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 async function renderAccesos(){
   var pn=document.getElementById('accesos-panel');
   if(!pn||!supa||!USER||(USER.rol!=='gerente'&&USER.rol!=='admin'))return;
@@ -2533,39 +2551,75 @@ async function renderAccesos(){
   var d=new Date();d.setHours(0,0,0,0);
   if(ACC_RANGO==='ayer')d.setDate(d.getDate()-1);
   if(ACC_RANGO==='7d')d.setDate(d.getDate()-6);
-  var hasta=null;if(ACC_RANGO==='ayer'){hasta=new Date(d);hasta.setDate(hasta.getDate()+1);}
-  var q=supa.from('cobranza_accesos').select('nombre,rol,evento,cartera_id,dispositivo,created_at').gte('created_at',d.toISOString()).order('created_at',{ascending:false}).limit(2000);
-  if(hasta)q=q.lt('created_at',hasta.toISOString());
-  var r;try{r=await _withTimeout(q,8000);}catch(e){r=null;}
-  var btn=function(v,l){return '<button class="btn btn-sm '+(ACC_RANGO===v?'btn-g':'btn-ghost')+'" onclick="setAccRango(\''+v+'\')">'+l+'</button>';};
-  var head='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span style="font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">👥 Quién se conectó a Cobranza</span><div style="display:flex;gap:6px">'+btn('hoy','Hoy')+btn('ayer','Ayer')+btn('7d','7 días')+'</div></div>';
-  if(!r||r.error){pn.innerHTML='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">'+head+'<div style="font-size:12px;color:var(--text3)">No se pudo cargar el registro de conexiones.</div></div>';return;}
+  var hasta=new Date(Date.now()+60000);if(ACC_RANGO==='ayer'){hasta=new Date(d);hasta.setDate(hasta.getDate()+1);}
+  var desdeISO=d.toISOString(),hastaISO=hasta.toISOString();
+  var q1=supa.from('cobranza_accesos').select('nombre,rol,evento,cartera_id,dispositivo,interactuo,created_at').gte('created_at',desdeISO).lt('created_at',hastaISO).order('created_at',{ascending:true}).limit(10000);
+  var q2=supa.from('historial_clientes').select('gestor,cartera_id,cliente_nombre,tipo,created_at').gte('created_at',desdeISO).lt('created_at',hastaISO).neq('gestor','Sistema').limit(10000);
+  var q3=supa.from('proyecciones').select('gestor,cartera_id,cliente_nombre,updated_at').gte('updated_at',desdeISO).lt('updated_at',hastaISO).limit(10000);
+  var res=await Promise.all([q1,q2,q3].map(function(q){return _withTimeout(q,10000).catch(function(){return null;});}));
+  var r=res[0],rh=res[1],rp=res[2];
+  var btn=function(v,l){return '<button class="btn btn-sm '+(ACC_RANGO===v&&l!=='↻'?'btn-g':'btn-ghost')+'" onclick="setAccRango(\''+v+'\')">'+l+'</button>';};
+  var box='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">';
+  var head='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span style="font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">👥 Monitoreo de Cobranza — quién se conectó y si trabajó</span><div style="display:flex;gap:6px">'+btn('hoy','Hoy')+btn('ayer','Ayer')+btn('7d','7 días')+btn(ACC_RANGO,'↻')+'</div></div>';
+  if(!r||r.error){pn.innerHTML=box+head+'<div style="font-size:12px;color:var(--text3)">No se pudo cargar el registro de conexiones.</div></div>';return;}
   var vis=getVisibles(),todas=vis.length>=Object.keys(CARTERAS).length;
+  var nomCart=function(id){return (CARTERAS[id]&&CARTERAS[id].empresa)||id||'';};
   var per={};
+  function P(n,rol){return per[n]||(per[n]={nombre:n,rol:rol,ult:null,carts:{},disp:{},entradas:0,pings:0,activos:0,gest:[],dias:{}});}
+  function D(p,iso){var k=_diaKey(iso);return p.dias[k]||(p.dias[k]={k:k,ini:iso,fin:iso,pings:0,activos:0,entradas:0,gest:[]});}
+  function toca(p,dd,iso){if(iso<dd.ini)dd.ini=iso;if(iso>dd.fin)dd.fin=iso;if(!p.ult||iso>p.ult)p.ult=iso;}
   (r.data||[]).forEach(function(x){
-    var p=per[x.nombre]||(per[x.nombre]={nombre:x.nombre,rol:x.rol,ultima:x.created_at,primera:x.created_at,veces:0,carts:{},disp:{}});
-    if(x.created_at<p.primera)p.primera=x.created_at;
-    if(x.evento==='login')p.veces++;
+    var p=P(x.nombre,x.rol),dd=D(p,x.created_at);toca(p,dd,x.created_at);
+    if(x.evento==='login'){p.entradas++;dd.entradas++;}
+    if(x.evento==='ping'){p.pings++;dd.pings++;if(x.interactuo){p.activos++;dd.activos++;}}
     if(x.cartera_id)p.carts[x.cartera_id]=1;
     if(x.dispositivo)p.disp[x.dispositivo]=1;
   });
+  var gestRows=[];
+  if(rh&&!rh.error)(rh.data||[]).forEach(function(g){gestRows.push({n:g.gestor,c:g.cartera_id,cli:g.cliente_nombre,t:g.tipo,at:g.created_at});});
+  if(rp&&!rp.error)(rp.data||[]).forEach(function(g){if(g.gestor)gestRows.push({n:g.gestor,c:g.cartera_id,cli:g.cliente_nombre,t:'proyección',at:g.updated_at});});
+  gestRows.forEach(function(g){
+    if(!g.n)return;
+    var p=P(g.n,''),dd=D(p,g.at);toca(p,dd,g.at);
+    p.gest.push(g);dd.gest.push(g);
+    if(g.c)p.carts[g.c]=1;
+  });
   var lista=Object.keys(per).map(function(k){return per[k];});
-  // Gerente limitado a sus sucursales: solo ve a quienes trabajaron en sus carteras
   if(!todas)lista=lista.filter(function(p){return Object.keys(p.carts).some(function(c){return vis.indexOf(c)!==-1;});});
-  lista.sort(function(a,b){return b.ultima.localeCompare(a.ultima);});
-  var fh=function(iso){var t=new Date(iso);var hh=t.toLocaleTimeString('es-HN',{hour:'numeric',minute:'2-digit'});return ACC_RANGO==='7d'?t.toLocaleDateString('es-HN',{day:'2-digit',month:'short'})+' '+hh:hh;};
-  var nomCart=function(id){return (CARTERAS[id]&&CARTERAS[id].empresa)||id;};
-  var filas=lista.map(function(p){
+  lista.sort(function(a,b){return (b.ult||'').localeCompare(a.ult||'');});
+  var ahora=Date.now();
+  function estado(p){
+    if(p.gest.length)return '<span style="color:var(--green);font-weight:600">✅ Trabajando</span>';
+    if(p.pings*ACC_PING_MIN>=10)return '<span style="color:var(--amber);font-weight:600">⚠️ Conectado sin gestiones</span>';
+    return '<span style="color:var(--text3)">Solo entró</span>';
+  }
+  var td='padding:7px 8px;vertical-align:top;border-top:1px solid var(--border)';
+  var filas=lista.map(function(p,i){
+    var enLinea=ACC_RANGO!=='ayer'&&p.ult&&(ahora-new Date(p.ult).getTime())<(ACC_PING_MIN*2+1)*60*1000;
     var cs=Object.keys(p.carts).filter(function(c){return todas||vis.indexOf(c)!==-1;}).map(nomCart);
-    return '<tr><td style="padding:6px 8px;font-weight:500">'+escH(p.nombre)+'<div style="font-size:10px;color:var(--text3);font-family:var(--mono)">'+escH(p.rol||'')+' '+Object.keys(p.disp).join(' ')+'</div></td>'+
-      '<td style="padding:6px 8px;font-size:12px">'+(cs.length?cs.map(esc).join('<br>'):'<span style="color:var(--text3)">Solo entró, no abrió cartera</span>')+'</td>'+
-      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;white-space:nowrap">'+fh(p.primera)+'</td>'+
-      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;white-space:nowrap">'+fh(p.ultima)+'</td>'+
-      '<td style="padding:6px 8px;font-family:var(--mono);font-size:11px;text-align:center">'+(p.veces||1)+'</td></tr>';
+    var ultG=p.gest.length?p.gest.reduce(function(a,b){return a.at>b.at?a:b;}).at:null;
+    var dias=Object.keys(p.dias).sort().reverse().map(function(k){
+      var dd=p.dias[k];
+      var gl=dd.gest.slice().sort(function(a,b){return a.at.localeCompare(b.at);});
+      var tm=function(n){return dd.pings?_fmtMin(n*ACC_PING_MIN):'—';};
+      return '<div style="padding:8px 10px;margin:6px 0;background:var(--bg3);border-radius:6px;font-size:12px">'+
+        '<div style="font-weight:600;margin-bottom:3px">'+_fmtDia(dd.ini)+' · conectado de '+_fmtHora(dd.ini)+' a '+_fmtHora(dd.fin)+(dd.entradas?' · '+dd.entradas+' entrada(s)':'')+'</div>'+
+        '<div style="font-family:var(--mono);font-size:11px;color:var(--text2)">App abierta: '+tm(dd.pings)+' · usándola: '+tm(dd.activos)+' · quieta: '+tm(dd.pings-dd.activos)+' · '+dd.gest.length+' gestión(es)</div>'+
+        (gl.length?'<div style="margin-top:5px;max-height:160px;overflow:auto">'+gl.map(function(g){return '<div style="font-size:11px"><span style="font-family:var(--mono);color:var(--text3)">'+_fmtHora(g.at)+'</span> · '+escH(g.t)+' · '+escH(g.cli||'')+' <span style="color:var(--text3)">('+escH(nomCart(g.c))+')</span></div>';}).join('')+'</div>'
+          :'<div style="margin-top:4px;font-size:11px;color:var(--amber)">Sin comentarios, promesas ni proyecciones este día.</div>')+
+        '</div>';
+    }).join('');
+    return '<tr style="cursor:pointer" onclick="toggleAcc('+i+')"><td style="'+td+';font-weight:500">'+(enLinea?'🟢 ':'⚪ ')+escH(p.nombre)+'<div style="font-size:10px;color:var(--text3);font-family:var(--mono)">'+(enLinea?'en línea ahora':'visto '+(p.ult?(ACC_RANGO==='hoy'?_fmtHora(p.ult):_fmtDia(p.ult)+' '+_fmtHora(p.ult)):''))+' '+Object.keys(p.disp).join(' ')+'</div></td>'+
+      '<td style="'+td+';font-size:12px">'+(cs.length?cs.map(escH).join('<br>'):'<span style="color:var(--text3)">No abrió cartera</span>')+'</td>'+
+      '<td style="'+td+';font-family:var(--mono);font-size:11px;white-space:nowrap">'+(p.pings?_fmtMin(p.pings*ACC_PING_MIN)+'<div style="color:var(--text3)">usándola '+_fmtMin(p.activos*ACC_PING_MIN)+'</div>':'—')+'</td>'+
+      '<td style="'+td+';font-family:var(--mono);font-size:11px;text-align:center">'+p.gest.length+(ultG?'<div style="color:var(--text3)">últ. '+_fmtHora(ultG)+'</div>':'')+'</td>'+
+      '<td style="'+td+';font-size:12px">'+estado(p)+'<div style="font-size:10px;color:var(--blue)">ver detalle ▾</div></td></tr>'+
+      '<tr id="accdet-'+i+'" style="'+(ACC_ABIERTO[i]?'':'display:none')+'"><td colspan="5" style="padding:0 8px 8px">'+dias+'</td></tr>';
   }).join('');
-  pn.innerHTML='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">'+head+(lista.length?
-    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;border-bottom:1px solid var(--border)"><th style="padding:6px 8px">Persona</th><th style="padding:6px 8px">Tiendas que abrió</th><th style="padding:6px 8px">Primera</th><th style="padding:6px 8px">Última</th><th style="padding:6px 8px;text-align:center">Entradas</th></tr></thead><tbody>'+filas+'</tbody></table></div>'+
-    '<div style="font-size:10px;color:var(--text3);margin-top:6px;font-family:var(--mono)">'+lista.length+' persona(s) · registro desde el 03/12/2026</div>'
+  var th='padding:6px 8px';
+  pn.innerHTML=box+head+(lista.length?
+    '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase"><th style="'+th+'">Persona</th><th style="'+th+'">Tiendas</th><th style="'+th+'">Tiempo en app</th><th style="'+th+';text-align:center">Gestiones</th><th style="'+th+'">Estado</th></tr></thead><tbody>'+filas+'</tbody></table></div>'+
+    '<div style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.5">Gestiones = comentarios, promesas, pagos y proyecciones que la persona registró. "Tiempo en app" cuenta solo cuando la app está abierta en pantalla (bloques de '+ACC_PING_MIN+' min); "usándola" = hizo clic o escribió en ese bloque. Toca una fila para ver horas y cada gestión del día. El tiempo se mide desde el 13/12/2026.</div>'
     :'<div style="font-size:12px;color:var(--text3)">Nadie se ha conectado en este periodo.</div>')+'</div>';
 }
 function openCartera(id){
