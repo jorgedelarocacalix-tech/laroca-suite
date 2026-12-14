@@ -4597,9 +4597,31 @@ function crmAlertasActivar(){
   .then(function(sub){var j=sub.toJSON();
     return fetch(CRM_PUSH_URL+'/rest/v1/rpc/push_agregar_rol',{method:'POST',headers:{'Content-Type':'application/json',apikey:CRM_PUSH_KEY,Authorization:'Bearer '+CRM_PUSH_KEY},
       body:JSON.stringify({p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_label:navigator.userAgent.slice(0,60),p_rol:'crm:'+String(CU.id).toLowerCase()})});})
-  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t.slice(0,120));});toast('Alertas activadas en este dispositivo','ok');})
+  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t.slice(0,120));});try{localStorage.setItem('crm_alertas_'+String(CU.id).toLowerCase(),'1');}catch(e){}var b=document.getElementById('crm-alert-banner');if(b)b.remove();toast('Alertas activadas en este dispositivo','ok');})
   .catch(function(e){toast('No se pudieron activar: '+e.message,'err');});
 }
+// Aviso grande en la pantalla principal para activar las alertas en este celular/compu
+function crmBannerAlertas(){
+  if(!CU)return;
+  var k=String(CU.id).toLowerCase();
+  var b=document.getElementById('crm-alert-banner');
+  var soporta=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+  var activo=soporta&&Notification.permission==='granted'&&localStorage.getItem('crm_alertas_'+k)==='1';
+  var pospuesto=Number(localStorage.getItem('crm_alertas_pospuesto_'+k)||0)>Date.now();
+  if(activo||pospuesto){if(b)b.remove();return;}
+  if(b)return;
+  var esIOS=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  b=document.createElement('div');b.id='crm-alert-banner';
+  b.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2000;width:min(560px,calc(100vw - 20px));background:#1e3a8a;color:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:flex;gap:10px;align-items:center;font-size:13px;';
+  var bloqueado=soporta&&Notification.permission==='denied';
+  b.innerHTML='<div style="font-size:26px;">🔔</div><div style="flex:1;line-height:1.35;"><b>Activa las alertas de chats</b><br>'
+    +(!soporta?(esIOS?'En iPhone: abre la Suite desde el ícono en la pantalla de inicio (Compartir → “Agregar a inicio”) y toca Activar.':'Este navegador no permite alertas. Usa Chrome.')
+      :bloqueado?'Las notificaciones están bloqueadas. Actívalas en la configuración del navegador para este sitio.':'Te avisamos al celular cuando te asignen un cliente o te escriban.')+'</div>'
+    +(soporta&&!bloqueado?'<button onclick="crmAlertasActivar()" style="background:#22c55e;color:#fff;border:none;border-radius:20px;padding:9px 14px;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;">Activar</button>':'')
+    +'<button onclick="localStorage.setItem(\'crm_alertas_pospuesto_'+k+'\',String(Date.now()+864e5));document.getElementById(\'crm-alert-banner\').remove();" title="Recordar mañana" style="background:transparent;color:#bfdbfe;border:none;font-size:18px;cursor:pointer;">✕</button>';
+  document.body.appendChild(b);
+}
+setTimeout(crmBannerAlertas,3000);setInterval(crmBannerAlertas,60000);
 // Visor de imágenes del chat: pantalla completa, tocar fuera o ✕ para cerrar, abrir/descargar
 function waVerImg(src){
   if(!src)return;
