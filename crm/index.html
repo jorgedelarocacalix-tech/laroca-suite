@@ -4181,6 +4181,10 @@ function waVendOpts(){
   sel.innerHTML='<option value="todos">👥 Todos</option><option value="mios">🙋 Mis chats</option>'+ns.map(function(n){return '<option value="'+waEsc(n)+'">👤 '+waEsc(n)+'</option>';}).join('');
   sel.value=waVendFilt;if(sel.value!==waVendFilt){waVendFilt='todos';sel.value='todos';}
 }
+// Página de Facebook de donde viene el chat, con color por empresa
+var WA_PAG={'La Roca':['La Roca','#7c3aed'],'La Roca Motors':['Motors','#dc2626'],'Su Mueble':['Su Mueble','#0d9488'],'Su Moto':['Su Moto','#ea580c']};
+function waPagBadge(emp){var p=WA_PAG[emp]||[emp||'FB','#1877f2'];
+  return '<span title="Messenger de la página '+waEsc(emp||'')+'" style="font-size:9px;background:'+p[1]+';color:#fff;padding:1px 6px;border-radius:6px;font-weight:700;flex-shrink:0;">📘 '+waEsc(p[0])+'</span>';}
 function waRenderList(){
   waVendOpts();
   var srch=((document.getElementById('wa-srch')||{}).value||'').toLowerCase();
@@ -4198,7 +4202,7 @@ function waRenderList(){
     var init=(c.nombre||c.telefono||'?')[0];
     var sc=_waStMap[c.estado]||'';var sl=_waStLbl[c.estado]||'';
     var esMessenger=(c.canal==='messenger');
-    var canalBadge=esMessenger?'<span style="font-size:9px;background:#1877f222;color:#1877f2;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">📘 FB</span>':'';
+    var canalBadge=esMessenger?waPagBadge(c.empresa):'';
     var safeT=(c.telefono||'').replace(/\\/g,'\\\\').replace(/'/g,'\\\'');
     return '<div class="wa-ci'+(c.telefono===waActivePhone?' on':'')+'" onclick="waOpenConv(\''+safeT+'\')">'
     +'<div class="wa-ci-av" style="'+(esMessenger?'background:#1877f2;color:#fff;':'')+'">'+init+'</div>'
@@ -4285,7 +4289,7 @@ function waOpenConv(tel){
   var panel=document.getElementById('wa-chat');if(!panel)return;
   var safeT=tel.replace(/\\/g,'\\\\').replace(/'/g,'\\\'');
   var canalLabel=esMessenger
-    ?'<span style="font-size:10px;background:#1877f2;color:#fff;padding:2px 7px;border-radius:6px;font-weight:700;margin-left:6px;">📘 Messenger</span>'
+    ?'<span style="margin-left:6px;display:inline-flex;">'+waPagBadge(empresa).replace('font-size:9px','font-size:10px')+'</span>'
     :'<span style="font-size:10px;background:#25D366;color:#fff;padding:2px 7px;border-radius:6px;font-weight:700;margin-left:6px;">📱 WhatsApp</span>';
   var inputBar=esMessenger
     ? '<div class="wa-inp-bar">'
