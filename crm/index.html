@@ -4205,10 +4205,11 @@ function waRenderList(){
     var esMessenger=(c.canal==='messenger');
     var canalBadge=esMessenger?waPagBadge(c.empresa):'';
     var safeT=(c.telefono||'').replace(/\\/g,'\\\\').replace(/'/g,'\\\'');
-    return '<div class="wa-ci'+(c.telefono===waActivePhone?' on':'')+'" onclick="waOpenConv(\''+safeT+'\')">'
+    var bloqueado=!waPuedeResponder(c);
+    return '<div class="wa-ci'+(c.telefono===waActivePhone?' on':'')+'" onclick="waOpenConv(\''+safeT+'\')" style="'+(bloqueado?'opacity:.55;':'')+'" title="'+(bloqueado?'Solo lectura: lo atiende '+waEsc(c.atendido_por):'')+'">'
     +'<div class="wa-ci-av" style="'+(esMessenger?'background:#1877f2;color:#fff;':'')+'">'+init+'</div>'
     +'<div class="wa-ci-info">'
-    +'<div class="wa-ci-nm"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(c.nombre||c.telefono)+'</span>'
+    +'<div class="wa-ci-nm"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+(bloqueado?'🔒 ':'')+(c.nombre||c.telefono)+'</span>'
     +canalBadge
     +(esMessenger?(c.atendido_por?'<span title="Asignado por ruleta'+(c.traspaso_motivo?': '+waEsc(c.traspaso_motivo):'')+'" style="font-size:9px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">👤 '+waEsc(c.atendido_por)+'</span>':''):(c.bot_activo===false?'<span title="Atiende un vendedor'+(c.traspaso_motivo?': '+waEsc(c.traspaso_motivo):'')+'" style="font-size:9px;background:#dbeafe;color:#1e40af;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">👤</span>':'<span title="Atiende el bot" style="font-size:9px;background:#dcfce7;color:#166534;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0;">🤖</span>'))
     +(sc?'<span class="wa-stbadge '+sc+'">'+sl+'</span>':'')
@@ -4409,7 +4410,12 @@ function waOpenConv(tel){
       +'<button class="wa-btn-rnd wa-btn-send" onclick="waSend()">➤</button>'
       +'</div>';
   if(!waPuedeResponder(conv)){
-    inputBar='<div id="wa-solo-leer" style="padding:12px 16px;background:#f3f4f6;border-top:1px solid var(--border);font-size:13px;color:#374151;">🔒 Este chat lo atiende <b>'+waEsc(conv.atendido_por)+'</b>. Puedes leerlo, pero solo '+waEsc(conv.atendido_por)+' o un administrador pueden contestar. <a href="#" onclick="waNota(\''+safeT+'\');return false;" style="color:#b45309;font-weight:700;">📝 Dejar nota</a></div>';
+    inputBar='<div id="wa-solo-leer" style="padding:10px 12px;background:#f3f4f6;border-top:1px solid var(--border);">'
+      +'<div style="display:flex;gap:8px;align-items:center;opacity:.75;">'
+      +'<span style="font-size:18px;color:#9ca3af;">📎</span>'
+      +'<textarea disabled rows="1" placeholder="🔒 Solo '+waEsc(conv.atendido_por)+' o un administrador pueden contestar" style="flex:1;resize:none;font-size:13px;padding:10px 12px;border:1.5px solid #d1d5db;border-radius:20px;background:#e5e7eb;color:#6b7280;cursor:not-allowed;"></textarea>'
+      +'<button disabled style="width:40px;height:40px;border-radius:50%;border:none;background:#9ca3af;color:#fff;font-size:16px;cursor:not-allowed;">➤</button></div>'
+      +'<div style="font-size:12px;color:#4b5563;margin-top:6px;">Este chat lo atiende <b>'+waEsc(conv.atendido_por)+'</b>. Puedes leerlo. <a href="#" onclick="waNota(\''+safeT+'\');return false;" style="color:#b45309;font-weight:700;">📝 Dejar nota interna</a></div></div>';
   }
   var vendOpts='';
   if(waEsSup()){
