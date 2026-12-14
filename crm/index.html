@@ -4106,7 +4106,7 @@ function vWhatsApp(){
   '<button class="ytab" style="font-size:11px;padding:4px 9px;" onclick="waFiltCanal(this,\'messenger\')">📘 Messenger</button>'+
   '</div>'+
   '<div class="wa-filt" style="border-bottom:1px solid var(--border);padding-bottom:4px;gap:6px;align-items:center;">'+
-  '<select id="wa-vend-sel" onchange="waVendFilt=this.value;waRenderList()" style="font-size:11px;padding:4px 6px;border:1.5px solid var(--border);border-radius:8px;background:var(--card);max-width:150px;"><option value="todos">👥 Todos</option><option value="mios">🙋 Mis chats</option></select>'+
+  '<select id="wa-vend-sel" onchange="waVendFilt=this.value;waRenderList()" style="font-size:11px;padding:4px 6px;border:1.5px solid var(--border);border-radius:8px;background:var(--card);max-width:170px;"><option value="todos">👥 Todos</option><option value="mios">🙋 Mis chats</option></select>'+
   '<button class="ytab" id="wa-sinresp-btn" style="font-size:11px;padding:4px 9px;" onclick="waSinResp=!waSinResp;this.classList.toggle(\'on\',waSinResp);waRenderList()">⏳ Sin contestar</button>'+
   '</div>'+
   '<div class="wa-filt" id="wa-filt">'+
@@ -4178,8 +4178,10 @@ var _waStLbl={interesado:'✅ Interesado',no_interesado:'❌ Caída',enviado:'�
 function waVendOpts(){
   var sel=document.getElementById('wa-vend-sel');if(!sel)return;
   var ns=[];waConvs.forEach(function(c){if(c.atendido_por&&ns.indexOf(c.atendido_por)<0)ns.push(c.atendido_por);});ns.sort();
-  var key=ns.join('|');if(sel.getAttribute('data-k')===key)return;sel.setAttribute('data-k',key);
-  sel.innerHTML='<option value="todos">👥 Todos</option><option value="mios">🙋 Mis chats</option>'+ns.map(function(n){return '<option value="'+waEsc(n)+'">👤 '+waEsc(n)+'</option>';}).join('');
+  var key=ns.join('|');
+  var tiendas=(_waYo&&_waYo.empresas&&_waYo.empresas.length)?_waYo.empresas:null;
+  key+='#'+(tiendas?tiendas.join(','):'');if(sel.getAttribute('data-k')===key)return;sel.setAttribute('data-k',key);
+  sel.innerHTML=(tiendas?'<option value="tienda">🏪 Mi tienda ('+tiendas.map(function(t){return t==='La Roca Motors'?'Motors':t;}).join(', ')+')</option>':'')+'<option value="todos">👥 Todos</option><option value="mios">🙋 Mis chats</option>'+ns.map(function(n){return '<option value="'+waEsc(n)+'">👤 '+waEsc(n)+'</option>';}).join('');
   sel.value=waVendFilt;if(sel.value!==waVendFilt){waVendFilt='todos';sel.value='todos';}
 }
 // Página de Facebook de donde viene el chat, con color por empresa
@@ -4194,7 +4196,7 @@ function waRenderList(){
     return(waFilter==='todos'||c.estado===waFilter)
       &&(waEmpresaFilt==='todas'||(c.empresa||'')=== waEmpresaFilt)
       &&(waCanalFilt==='todos'||(c.canal||'whatsapp')===waCanalFilt)
-      &&(waVendFilt==='todos'||(waVendFilt==='mios'?waEsMio(c):(c.atendido_por||'')===waVendFilt))
+      &&(waVendFilt==='todos'||(waVendFilt==='mios'?waEsMio(c):waVendFilt==='tienda'?(waEsMio(c)||((_waYo&&_waYo.empresas)||[]).indexOf(c.empresa||'')>=0):(c.atendido_por||'')===waVendFilt))
       &&(!waSinResp||waEsperaMin(c)!==null)
       &&(!srch||(c.nombre||'').toLowerCase().includes(srch)||(c.telefono||'').includes(srch));
   });
@@ -4227,7 +4229,7 @@ function waEsSup(){if(_waYo)return !!_waYo.supervisor;return !!(CU&&(CU.role==='
 function waPuedeResponder(c){return !c.atendido_por||waEsSup()||waEsMio(c);}
 function waEsperaMin(c){if(!c.ultimo_entrante_at)return null;var e=new Date(c.ultimo_entrante_at).getTime();var s=c.ultimo_saliente_at?new Date(c.ultimo_saliente_at).getTime():0;if(s>=e)return null;return Math.max(0,Math.floor((Date.now()-e)/60000));}
 function waFmtMin(m){return m<60?m+' min':(m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d');}
-function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
+function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;if(!d.supervisor&&d.empresas&&d.empresas.length&&waVendFilt==='todos')waVendFilt='tienda';var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
 function waReasignar(tel,sel){
   var v=sel.value;if(!v)return;
   fetch(WA_URL+'/api/conversacion/reasignar',{method:'POST',headers:waH(),body:JSON.stringify({telefono:tel,vendedor:v})})
