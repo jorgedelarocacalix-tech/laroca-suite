@@ -4085,6 +4085,7 @@ function vWhatsApp(){
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
   '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
   '<button class="btn-s" id="wa-btn-conectar" style="font-size:12px;padding:8px 14px;display:none;" onclick="waConectarAbrir()">🔗 Conectar WhatsApp</button>'+
+  '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waPlAbrir()" title="Mensajes aprobados por WhatsApp: promociones y para escribir a clientes después de 24 horas">📋 Plantillas WhatsApp</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="crmAlertasActivar()" title="Recibir aviso en este celular cuando te asignen un chat">🔔 Alertas</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waBotPanel()">🤖 Chatbot</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waConfigURL()">⚙️ URL</button>'+
@@ -4431,6 +4432,95 @@ function waConectarIniciar(){
        extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}});
   });
 }
+// ── 📋 Plantillas de WhatsApp: mensajes aprobados por Meta (promociones y para escribir después de 24 h) ──
+var _wpl={d:null,tel:'',form:false,enviar:null,cargando:false};
+function waPlAbrir(tel){
+  _wpl.tel=tel||'';_wpl.form=false;_wpl.enviar=null;_wpl.cargando=true;waPlRender();
+  fetch(WA_URL+'/api/wa-meta/plantillas',{headers:waH()}).then(function(r){return r.json();}).then(function(d){
+    if(d.error)throw new Error(d.error);_wpl.d=d;_wpl.cargando=false;waPlRender();
+  }).catch(function(e){_wpl.cargando=false;_wpl.d={error:e.message};waPlRender();});
+}
+function waPlCerrar(){var o=document.getElementById('wpl-ov');if(o)o.remove();}
+function waPlRender(){
+  var ov=document.getElementById('wpl-ov');
+  if(!ov){ov=document.createElement('div');ov.id='wpl-ov';ov.style.cssText='position:fixed;inset:0;background:#0006;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';ov.onclick=function(e){if(e.target===ov)waPlCerrar();};document.body.appendChild(ov);}
+  var sup=_waYo&&_waYo.supervisor, d=_wpl.d||{}, h='';
+  h+='<div style="background:#fff;border-radius:14px;max-width:620px;width:100%;max-height:92vh;overflow:auto;padding:18px;">';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div style="font-size:17px;font-weight:800;">📋 Plantillas de WhatsApp</div><button class="btn-s" onclick="waPlCerrar()">✕</button></div>';
+  h+='<div style="font-size:12px;color:var(--t3);margin-bottom:12px;">WhatsApp solo deja escribirle a un cliente <b>después de 24 horas</b> (o por primera vez) con un mensaje aprobado por Meta. Aquí están esos mensajes.</div>';
+  if(_wpl.cargando){h+='<div class="empty-st">Cargando...</div>';}
+  else if(d.error){h+='<div style="color:#b91c1c;">❌ '+waEsc(d.error)+'</div>';}
+  else if(!d.token){h+='<div style="background:#fef3c7;border-radius:10px;padding:12px;font-size:13px;">⏳ Las plantillas se activan cuando terminemos de conectar los números de WhatsApp de las tiendas con Meta.</div>';}
+  else if(!(d.cuentas||[]).length){h+='<div style="background:#fef3c7;border-radius:10px;padding:12px;font-size:13px;">Todavía no hay números de WhatsApp conectados. Un administrador los conecta en <b>🔗 Conectar WhatsApp</b>.</div>';}
+  else if(_wpl.enviar){h+=waPlFormEnviar();}
+  else if(_wpl.form){h+=waPlFormCrear();}
+  else{
+    (d.errores||[]).forEach(function(e){h+='<div style="color:#b91c1c;font-size:12px;margin-bottom:6px;">⚠️ '+waEsc(e)+'</div>';});
+    if(sup)h+='<button class="btn-p" style="margin-bottom:12px;" onclick="_wpl.form=true;waPlRender()">➕ Nueva plantilla</button>';
+    var L=d.plantillas||[];
+    if(!L.length)h+='<div class="empty-st">Aún no hay plantillas.'+(sup?' Crea la primera con “Nueva plantilla”.':'')+'</div>';
+    L.forEach(function(t,i){
+      var col=t.estado==='APPROVED'?'#166534;background:#dcfce7':t.estado==='REJECTED'?'#991b1b;background:#fee2e2':'#92400e;background:#fef3c7';
+      h+='<div style="border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;">'
+        +'<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;"><div style="font-weight:700;font-size:13px;">'+waEsc(t.nombre)+' <span style="font-weight:400;color:var(--t3);font-size:11px;">· '+waEsc(t.empresa)+' · '+(t.categoria==='MARKETING'?'Promoción':'Servicio')+'</span></div>'
+        +'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;color:'+col+';">'+waEsc(t.estado_txt)+'</span></div>'
+        +'<div style="font-size:13px;white-space:pre-wrap;margin:6px 0;color:#374151;">'+waEsc(t.cuerpo)+'</div>'
+        +(t.pie?'<div style="font-size:11px;color:var(--t3);">'+waEsc(t.pie)+'</div>':'')
+        +(t.motivo?'<div style="font-size:11px;color:#b91c1c;">Motivo del rechazo: '+waEsc(t.motivo)+'</div>':'')
+        +(t.estado==='APPROVED'?'<button class="btn-s" style="margin-top:6px;font-size:12px;" onclick="_wpl.enviar='+i+';waPlRender()">📤 Enviar a un cliente</button>':'')
+        +'</div>';
+    });
+  }
+  h+='</div>';ov.innerHTML=h;
+}
+function waPlFormCrear(){
+  var cs=(_wpl.d.cuentas||[]);
+  return '<div style="font-weight:700;margin-bottom:8px;">➕ Nueva plantilla</div>'
+    +'<label style="font-size:12px;font-weight:600;">Tienda</label><select id="wpl-waba" class="srch" style="width:100%;max-width:none;margin-bottom:8px;">'+(cs.length>1?'<option value="">Todas las tiendas</option>':'')+cs.map(function(c){return '<option value="'+c.waba_id+'">'+waEsc(c.empresa)+'</option>';}).join('')+'</select>'
+    +'<label style="font-size:12px;font-weight:600;">Nombre (solo para identificarla)</label><input id="wpl-nom" class="srch" style="width:100%;max-width:none;margin-bottom:8px;" placeholder="ej: promo_diciembre">'
+    +'<label style="font-size:12px;font-weight:600;">Tipo</label><select id="wpl-cat" class="srch" style="width:100%;max-width:none;margin-bottom:8px;"><option value="MARKETING">Promoción / oferta</option><option value="UTILITY">Servicio (seguimiento de una compra, cita, entrega)</option></select>'
+    +'<label style="font-size:12px;font-weight:600;">Mensaje</label><textarea id="wpl-txt" rows="5" class="srch" style="width:100%;max-width:none;margin-bottom:4px;font-family:inherit;" placeholder="Hola {{1}}, en La Roca tenemos ofertas de diciembre en salas y refrigeradoras. ¿Te mando el catálogo?"></textarea>'
+    +'<div style="font-size:11px;color:var(--t3);margin-bottom:8px;">Usa <b>{{1}}</b> donde va el nombre del cliente. No empieces ni termines el mensaje con {{1}}.</div>'
+    +'<label style="font-size:12px;font-weight:600;">Pie (opcional)</label><input id="wpl-pie" class="srch" style="width:100%;max-width:none;margin-bottom:12px;" placeholder="La Roca Comercial · Comayagua">'
+    +'<div id="wpl-res" style="font-size:13px;margin-bottom:8px;"></div>'
+    +'<div style="display:flex;gap:8px;"><button class="btn-s" onclick="_wpl.form=false;waPlRender()">← Volver</button><button class="btn-p" onclick="waPlCrear()">Enviar a revisión de Meta</button></div>';
+}
+function waPlCrear(){
+  var g=function(id){return (document.getElementById(id)||{}).value||'';};
+  var res=document.getElementById('wpl-res');res.innerHTML='⏳ Enviando a Meta...';
+  fetch(WA_URL+'/api/wa-meta/plantillas',{method:'POST',headers:waH(),body:JSON.stringify({waba_id:g('wpl-waba'),nombre:g('wpl-nom'),categoria:g('wpl-cat'),cuerpo:g('wpl-txt'),pie:g('wpl-pie'),ejemplos:['María']})})
+  .then(function(r){return r.json();}).then(function(j){
+    if(j.error){res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(j.error)+'</span>';return;}
+    var ok=(j.resultados||[]).filter(function(x){return x.ok;}).length;
+    res.innerHTML=(j.resultados||[]).map(function(x){return (x.ok?'✅ ':'❌ ')+waEsc(x.empresa)+(x.ok?': enviada a revisión':': '+waEsc(x.error));}).join('<br>');
+    if(ok){toast('Plantilla enviada a revisión de Meta','ok');setTimeout(function(){waPlAbrir(_wpl.tel);},1800);}
+  }).catch(function(e){res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(e.message)+'</span>';});
+}
+function waPlFormEnviar(){
+  var t=_wpl.d.plantillas[_wpl.enviar];var conv=(typeof waConvs!=='undefined'?waConvs:[]).find(function(c){return c.telefono===_wpl.tel;})||{};
+  var nums=[];(_wpl.d.cuentas||[]).forEach(function(c){if(c.waba_id===t.waba_id)nums=nums.concat(c.numeros);});
+  var h='<div style="font-weight:700;margin-bottom:6px;">📤 Enviar “'+waEsc(t.nombre)+'”</div>'
+    +'<div style="font-size:13px;white-space:pre-wrap;background:#f0fdf4;border-radius:10px;padding:10px;margin-bottom:10px;">'+waEsc(t.cuerpo)+'</div>'
+    +'<label style="font-size:12px;font-weight:600;">Número del cliente</label><input id="wpl-tel" class="srch" style="width:100%;max-width:none;margin-bottom:8px;" placeholder="ej: 9999-9999" value="'+waEsc(_wpl.tel)+'">'
+    +'<label style="font-size:12px;font-weight:600;">Nombre del cliente</label><input id="wpl-ncli" class="srch" style="width:100%;max-width:none;margin-bottom:8px;" value="'+waEsc(conv.nombre&&conv.nombre!==_wpl.tel?conv.nombre:'')+'">';
+  for(var i=2;i<=t.variables;i++)h+='<label style="font-size:12px;font-weight:600;">Dato {{'+i+'}}</label><input id="wpl-v'+i+'" class="srch" style="width:100%;max-width:none;margin-bottom:8px;">';
+  if(nums.length>1)h+='<label style="font-size:12px;font-weight:600;">Enviar desde</label><select id="wpl-ph" class="srch" style="width:100%;max-width:none;margin-bottom:8px;">'+nums.map(function(n){return '<option value="'+n.phone_id+'">'+waEsc((n.numero||n.phone_id)+' · '+n.empresa)+'</option>';}).join('')+'</select>';
+  else if(nums.length)h+='<input type="hidden" id="wpl-ph" value="'+nums[0].phone_id+'">';
+  h+='<div id="wpl-res" style="font-size:13px;margin:6px 0;"></div><div style="display:flex;gap:8px;"><button class="btn-s" onclick="_wpl.enviar=null;waPlRender()">← Volver</button><button class="btn-p" style="background:#25D366;border-color:#25D366;" onclick="waPlEnviar()">Enviar por WhatsApp</button></div>';
+  return h;
+}
+function waPlEnviar(){
+  var t=_wpl.d.plantillas[_wpl.enviar];var g=function(id){return ((document.getElementById(id)||{}).value||'').trim();};
+  var vars=[];if(t.variables>=1)vars.push(g('wpl-ncli')||'cliente');for(var i=2;i<=t.variables;i++)vars.push(g('wpl-v'+i)||'-');
+  var res=document.getElementById('wpl-res');res.innerHTML='⏳ Enviando...';
+  fetch(WA_URL+'/api/wa-meta/plantilla/enviar',{method:'POST',headers:waH(),body:JSON.stringify({telefono:g('wpl-tel'),phone_id:g('wpl-ph'),nombre_plantilla:t.nombre,idioma:t.idioma,variables:vars,nombre_cliente:g('wpl-ncli')})})
+  .then(function(r){return r.json();}).then(function(j){
+    if(j.error){res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(j.error)+'</span>';return;}
+    toast('Plantilla enviada por WhatsApp','ok');waPlCerrar();
+    if(typeof waLoadConvs==='function')waLoadConvs();
+    if(j.telefono&&typeof waOpenConv==='function')setTimeout(function(){try{waOpenConv(j.telefono);}catch(e){}},1200);
+  }).catch(function(e){res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(e.message)+'</span>';});
+}
 function waVerVend(n){var o=document.getElementById('wa-res-ov');if(o)o.remove();waVendFilt=n;var s=document.getElementById('wa-vend-sel');waVendOpts();if(s)s.value=n;waRenderList();}
 
 function waOpenConv(tel){
@@ -4462,6 +4552,7 @@ function waOpenConv(tel){
       +'<input type="file" accept="image/*" style="display:none" onchange="waUploadImg(this,\''+safeT+'\')" />🖼</label>'
       +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar PDF">'
       +'<input type="file" accept=".pdf,application/pdf" style="display:none" onchange="waUploadPDF(this,\''+safeT+'\')" />📄</label>'
+      +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar plantilla (para clientes que escribieron hace más de 24 horas)" onclick="waPlAbrir(\''+safeT+'\')">📋</label>'
       +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar desde la carpeta de contenido" onclick="waContenidoAbrir()">📁</label>'
       +'<textarea class="wa-inp" id="wa-inp" placeholder="Escribe un mensaje..." rows="1" '
       +'onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();waSend();}"></textarea>'
