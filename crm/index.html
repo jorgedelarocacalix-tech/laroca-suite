@@ -4081,6 +4081,7 @@ function waBotConv(tel,activo){
 function vWhatsApp(){
   return '<div class="page-hdr" style="margin-bottom:16px;"><div class="page-ttl">💬 WhatsApp</div>'+
   '<div style="display:flex;gap:8px;">'+
+  '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="crmAlertasActivar()" title="Recibir aviso en este celular cuando te asignen un chat">🔔 Alertas</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waBotPanel()">🤖 Chatbot</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waConfigURL()">⚙️ URL</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waAnalisisDia()">📊 Análisis del día</button>'+
@@ -4318,6 +4319,61 @@ function waLoadMessages(tel){
     waMsgrVentana(tel,msgs);
   })
   .catch(function(e){console.error('wa-msgs:',e);});
+}
+// ── Alertas de chats de Messenger asignados al usuario ──
+// 1) Aviso dentro del CRM: botón flotante con los chats sin contestar + sonido cuando llega uno nuevo.
+// 2) Aviso al celular (push de la Suite): rol 'crm:<codigo>'; lo manda el servidor al asignar/reasignar/recordar.
+var CRM_PUSH_URL='https://ixskgawbpwwxdjnkiixt.supabase.co',CRM_PUSH_KEY='sb_publishable_-JUaSYPPkq8n4wJIKPtXGw_XMyj3EE7';
+var CRM_VAPID='BM28xwjhBEAKMLFRjq-Wb8RDIRu6o6Sds3DWUHF7ULXEaAsVEmlzQc_Bglr1mM9uGXN_LtUwmj1394ZV4OIyRws';
+var _crmPend=-1;
+function crmMisNombres(){
+  var n=[];if(CU&&CU.name)n.push(CU.name);
+  var cid=String((CU&&CU.id)||'').toLowerCase();
+  (DB.users||[]).forEach(function(u){if(String(u.id).toLowerCase()===cid&&u.name&&n.indexOf(u.name)<0)n.push(u.name);});
+  return n;
+}
+function crmRevisarPendientes(){
+  if(!CU)return;
+  var nombres=crmMisNombres();if(!nombres.length)return;
+  var lista=nombres.map(function(x){return '"'+String(x).replace(/"/g,'')+'"';}).join(',');
+  fetch(SB_URL+'/rest/v1/wa_conversaciones?select=telefono,nombre&canal=eq.messenger&respondido_at=is.null&atendido_por=in.('+encodeURIComponent(lista)+')',
+    {headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}})
+  .then(function(r){return r.json();})
+  .then(function(rows){
+    if(!Array.isArray(rows))return;
+    var n=rows.length;
+    if(n>_crmPend&&_crmPend>=0)crmBeep();
+    _crmPend=n;
+    var w=document.getElementById('crm-pend');
+    if(!n){if(w)w.remove();return;}
+    if(!w){w=document.createElement('div');w.id='crm-pend';
+      w.style.cssText='position:fixed;left:16px;bottom:16px;z-index:1900;background:#dc2626;color:#fff;border-radius:24px;padding:10px 16px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;animation:crmPulse 1.6s infinite;';
+      w.onclick=function(){goTo('whatsapp');};document.body.appendChild(w);
+      if(!document.getElementById('crm-pend-css')){var st=document.createElement('style');st.id='crm-pend-css';st.textContent='@keyframes crmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}';document.head.appendChild(st);}
+    }
+    w.textContent='💬 '+n+' chat'+(n>1?'s':'')+' de Messenger sin contestar';
+    w.title=rows.map(function(r){return r.nombre;}).join(', ');
+  }).catch(function(){});
+}
+function crmBeep(){
+  try{var a=new (window.AudioContext||window.webkitAudioContext)();var o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.15;o.start();
+    setTimeout(function(){o.frequency.value=1175;},150);setTimeout(function(){o.stop();a.close();},320);}catch(e){}
+}
+setInterval(crmRevisarPendientes,30000);
+setTimeout(crmRevisarPendientes,4000);
+function crmB64(b){var p='='.repeat((4-b.length%4)%4);var r=atob((b+p).replace(/-/g,'+').replace(/_/g,'/'));var o=new Uint8Array(r.length);for(var i=0;i<r.length;i++)o[i]=r.charCodeAt(i);return o;}
+function crmAlertasActivar(){
+  if(!CU){return;}
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){toast('Este navegador no permite alertas. En iPhone: abre la Suite desde el ícono de la pantalla de inicio.','err');return;}
+  toast('Activando alertas...','');
+  navigator.serviceWorker.register('/sw.js',{scope:'/'})
+  .then(function(reg){return Notification.requestPermission().then(function(p){if(p!=='granted')throw new Error('Permiso de notificaciones denegado');return navigator.serviceWorker.ready.then(function(){return reg;});});})
+  .then(function(reg){return reg.pushManager.getSubscription().then(function(sub){return sub||reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:crmB64(CRM_VAPID)});});})
+  .then(function(sub){var j=sub.toJSON();
+    return fetch(CRM_PUSH_URL+'/rest/v1/rpc/push_agregar_rol',{method:'POST',headers:{'Content-Type':'application/json',apikey:CRM_PUSH_KEY,Authorization:'Bearer '+CRM_PUSH_KEY},
+      body:JSON.stringify({p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_label:navigator.userAgent.slice(0,60),p_rol:'crm:'+String(CU.id).toLowerCase()})});})
+  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t.slice(0,120));});toast('Alertas activadas en este dispositivo','ok');})
+  .catch(function(e){toast('No se pudieron activar: '+e.message,'err');});
 }
 // Visor de imágenes del chat: pantalla completa, tocar fuera o ✕ para cerrar, abrir/descargar
 function waVerImg(src){
