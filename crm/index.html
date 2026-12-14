@@ -874,16 +874,16 @@ function buildSB(){
   function ni(id,ic,lbl,view){var d=document.createElement('div');d.className='ni';d.id='ni-'+id;d.innerHTML='<span class="ni-ic">'+ic+'</span>'+lbl;d.addEventListener('click',function(){goTo(view);});n.appendChild(d);}
   function sec(lbl){var d=document.createElement('div');d.style.cssText='padding:10px 8px 4px;font-size:13px;font-weight:700;color:var(--t3);text-transform:uppercase;letter-spacing:.06em;margin-top:6px;';d.textContent=lbl;n.appendChild(d);}
   if(CU.role==='admin'){
-    sec('Principal');ni('dashboard','📊','Dashboard','dashboard');ni('clientes','👥','Clientes','clientes');ni('kanban','⊞','Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','WhatsApp','whatsapp');
+    sec('Principal');ni('dashboard','📊','Dashboard','dashboard');ni('clientes','👥','Clientes','clientes');ni('kanban','⊞','Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','Redes: WhatsApp / Facebook','whatsapp');
     sec('Equipo');ni('mensajes','💬','Mensajes','mensajes');ni('recursos','📁','Recursos','recursos');
     sec('Gestión');ni('subir','📤','Subir cartera','subir');ni('equipo','👤','Equipo','equipo');ni('monitor','📡','Monitor','monitor');
   } else if(CU.role==='subadmin'){
-    ni('dashboard','📊','Dashboard','dashboard');ni('clientes','👥','Clientes','clientes');ni('kanban','⊞','Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','WhatsApp','whatsapp');
+    ni('dashboard','📊','Dashboard','dashboard');ni('clientes','👥','Clientes','clientes');ni('kanban','⊞','Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','Redes: WhatsApp / Facebook','whatsapp');
     ni('mensajes','💬','Mensajes','mensajes');ni('recursos','📁','Recursos','recursos');
     ni('monitor','📡','Monitor','monitor');
     if(METAS[CU.id])ni('meta','🎯','Mi Meta','meta');
   } else {
-    ni('clientes','👥','Mis clientes','clientes');ni('kanban','⊞','Mi Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','WhatsApp','whatsapp');
+    ni('clientes','👥','Mis clientes','clientes');ni('kanban','⊞','Mi Kanban','kanban');ni('seguimiento','📅','Seguimiento','seguimiento');ni('whatsapp','💬','Redes: WhatsApp / Facebook','whatsapp');
     ni('mensajes','💬','Mensajes','mensajes');ni('recursos','📁','Recursos','recursos');
     if(CU.crmMonitor)ni('monitor','📡','Monitor de mi equipo','monitor');
     if(METAS[CU.id])ni('meta','🎯','Mi Meta','meta');
@@ -893,7 +893,7 @@ function buildSB(){
 function goTo(view){
   document.querySelectorAll('.ni').forEach(function(n){n.classList.remove('on');});
   var ni=document.getElementById('ni-'+view);if(ni)ni.classList.add('on');
-  document.getElementById('tb-ttl').textContent={dashboard:'Dashboard',clientes:'Clientes',kanban:'Kanban',seguimiento:'Seguimiento',subir:'Subir Cartera',equipo:'Equipo',monitor:'Monitor',whatsapp:'WhatsApp',mensajes:'Mensajes',recursos:'Recursos',meta:'Mi Meta'}[view]||view;
+  document.getElementById('tb-ttl').textContent={dashboard:'Dashboard',clientes:'Clientes',kanban:'Kanban',seguimiento:'Seguimiento',subir:'Subir Cartera',equipo:'Equipo',monitor:'Monitor',whatsapp:'Redes — WhatsApp / Facebook',mensajes:'Mensajes',recursos:'Recursos',meta:'Mi Meta'}[view]||view;
   var chip=document.getElementById('tb-chip');
   if(view==='clientes'&&activeCart){var cx=DB.carteras.find(function(x){return x.id===activeCart;});chip.textContent=cx?cx.name:'';chip.style.display='';}else chip.style.display='none';
   var pc=document.getElementById('pcontent');
@@ -4080,7 +4080,7 @@ function waBotConv(tel,activo){
 
 /* ===== WHATSAPP ===== */
 function vWhatsApp(){
-  return '<div class="page-hdr" style="margin-bottom:16px;"><div class="page-ttl">💬 WhatsApp</div>'+
+  return '<div class="page-hdr" style="margin-bottom:16px;"><div class="page-ttl">💬 Redes — WhatsApp / Facebook</div>'+
   '<div style="display:flex;gap:8px;">'+
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
   '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
