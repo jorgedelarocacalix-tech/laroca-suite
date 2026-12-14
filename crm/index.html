@@ -4415,14 +4415,14 @@ function waOpenConv(tel){
       +'<span style="font-size:18px;color:#9ca3af;">📎</span>'
       +'<textarea disabled rows="1" placeholder="🔒 Solo '+waEsc(conv.atendido_por)+' o un administrador pueden contestar" style="flex:1;resize:none;font-size:13px;padding:10px 12px;border:1.5px solid #d1d5db;border-radius:20px;background:#e5e7eb;color:#6b7280;cursor:not-allowed;"></textarea>'
       +'<button disabled style="width:40px;height:40px;border-radius:50%;border:none;background:#9ca3af;color:#fff;font-size:16px;cursor:not-allowed;">➤</button></div>'
-      +'<div style="font-size:12px;color:#4b5563;margin-top:6px;">Este chat lo atiende <b>'+waEsc(conv.atendido_por)+'</b>. Puedes leerlo. <a href="#" onclick="waNota(\''+safeT+'\');return false;" style="color:#b45309;font-weight:700;">📝 Dejar nota interna</a></div></div>';
+      +'<div style="font-size:12px;color:#4b5563;margin-top:6px;">👁 Solo lectura: este chat lo atiende <b>'+waEsc(conv.atendido_por)+'</b>.</div></div>';
   }
   var vendOpts='';
   if(waEsSup()){
     var vs=[];(DB.users||[]).forEach(function(u){if(u.name&&(u.role==='vendedor'||u.role==='subadmin'||u.role==='admin')&&vs.indexOf(u.name)<0)vs.push(u.name);});vs.sort();
     vendOpts='<select onchange="waReasignar(\''+safeT+'\',this)" title="Reasignar a otro vendedor" style="flex-shrink:0;font-size:11px;padding:5px 6px;border:1.5px solid var(--border);border-radius:16px;background:#fff;max-width:130px;"><option value="">↪️ Reasignar…</option>'+vs.filter(function(n){return n!==conv.atendido_por;}).map(function(n){return '<option value="'+waEsc(n)+'">'+waEsc(n)+'</option>';}).join('')+'</select>';
   }
-  var hdrExtra='<button onclick="waNota(\''+safeT+'\')" title="Nota interna para el equipo (el cliente no la ve)" style="flex-shrink:0;border:1.5px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:16px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">📝 Nota</button>'+vendOpts
+  var hdrExtra=(!waPuedeResponder(conv)?'':'<button onclick="waNota(\''+safeT+'\')" title="Nota interna para el equipo (el cliente no la ve)" style="flex-shrink:0;border:1.5px solid #fcd34d;background:#fffbeb;color:#92400e;border-radius:16px;padding:5px 10px;font-size:11px;font-weight:700;cursor:pointer;">📝 Nota</button>')+vendOpts
     +(esMessenger&&conv.atendido_por?'<span style="flex-shrink:0;font-size:11px;background:#dbeafe;color:#1e40af;padding:4px 9px;border-radius:16px;font-weight:700;">👤 '+waEsc(conv.atendido_por)+'</span>':'');
   panel.innerHTML=
   '<div class="wa-chat-hdr" style="flex-wrap:wrap;gap:6px;">'
