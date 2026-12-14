@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cartas legales · CaliFon</title>
+<link rel="icon" href="../icons/icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f7,#12121a);--ink:light-dark(#16162a,#ececf4);--card:light-dark(#fff,#1c1c28);--line:light-dark(#d6d6e4,#34344a);--ac:#2b2a7a;--pk:#e8195a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Arial,Helvetica,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--ac);color:#fff;padding:14px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header h1{margin:0;font-size:22px;line-height:1.1}
+.wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:20px;padding:20px;max-width:1240px;margin:auto}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+form{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:10px;align-self:start}
+form h2{margin:6px 0 0;font-size:15px;color:var(--pk)}
+label{display:grid;gap:3px;font-size:13px}
+input,select{font:16px Arial,sans-serif;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--pk);outline-offset:1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+button{font:600 16px Arial,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;cursor:pointer}
+.go{background:var(--pk);color:#fff}.ghost{background:transparent;color:#fff;border:1px solid #fff8}
+#msg{font-size:13px;margin:0;min-height:1.2em}
+.prev{overflow:hidden}
+.scaler{transform-origin:top left}
+#page{width:816px;height:1056px;position:relative;background:#fff center/100% 100% no-repeat;box-shadow:0 4px 24px #0003;color:#000;font-family:Arial,Helvetica,sans-serif}
+#body{position:absolute;left:101px;top:144px;width:600px;height:712px;overflow:hidden;line-height:1.19;text-align:justify}
+#body p{margin:0 0 .42em}
+.hd{display:flex;justify-content:space-between;margin-bottom:.6em}
+.ttl{text-align:center;font-weight:700;color:#2b2a7a;font-size:1.1em;margin:0 0 .7em}
+#body table{border-collapse:collapse;margin:.3em auto .6em;font-size:.95em}
+#body td{border:1px solid #9a9ab8;padding:1px 7px;text-align:left}
+#body td:nth-child(odd){background:#e8e8f3;font-weight:700}
+ol{margin:0 0 .4em;padding-left:1.6em}ol li{margin-bottom:.25em}
+.rec{text-align:left;font-size:.9em;line-height:1.75;margin-top:1.4em}
+</style>
+<header><div style="display:flex;gap:12px;align-items:center"><a href="../" style="color:#fff;text-decoration:none;font-size:22px" aria-label="Volver a CaliFon">←</a><h1>Cartas legales</h1></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="ghost" id="clr">Limpiar</button><button type="button" class="ghost" id="shr" hidden>Compartir</button><button type="button" class="go" id="pdf">Descargar PDF</button></div></header>
+<div class="wrap">
+<form id="f" autocomplete="off">
+<h2>Carta</h2>
+<label>Sucursal<select id="suc"></select></label>
+<div class="two"><label>Ciudad<input id="ciudad" value="Comayagua"></label><label>Fecha<input id="fecha" type="date"></label></div>
+<label>Plazo para presentarse<input id="plazo" value="cuarenta y ocho (48) horas"></label>
+<h2>Cliente</h2>
+<label>Nombre completo<input id="nombre" value=""></label>
+<label>Identidad<input id="dni" value=""></label>
+<label>Dirección (opcional)<input id="dir" value=""></label>
+<h2>Unidad</h2>
+<div class="two"><label>Tipo<input id="tipo" value="Motocicleta"></label><label>Placa<input id="placa" value=""></label></div>
+<label>Marca / Modelo<input id="marca" value=""></label>
+<label>Chasis<input id="chasis" value=""></label>
+<label>Motor<input id="motor" value=""></label>
+<div class="two"><label>Color<input id="color" value=""></label><label>Año<input id="anio" value=""></label></div>
+<p id="msg"></p>
+</form>
+<div class="prev" id="prev"><div class="scaler" id="sc"><div id="page"><div id="body"></div></div></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+let SES=null;try{SES=JSON.parse(sessionStorage.getItem("suite_sesion")||"null")}catch(e){}
+const ACC=(SES&&SES.accesos_apps)||{};
+if(!SES||!(ACC.cobranza===true||ACC.cartas===true)){location.replace("../");throw new Error("sin acceso")}
+const SUC={R1:{t:"R1 · La Roca Comercial #1",emp:"La Roca Comercial",ciudad:"Comayagua",img:"membrete-comercial.jpg"},
+R2:{t:"R2 · La Roca Motors Barrio Arriba",emp:"La Roca Motors",ciudad:"Comayagua",img:"membrete-comercial.jpg"},
+R3:{t:"R3 · La Roca Motors La Libertad",emp:"La Roca Motors",ciudad:"La Libertad",img:"membrete-comercial.jpg"}};
+$("suc").innerHTML=Object.keys(SUC).map(k=>`<option value="${k}">${SUC[k].t}</option>`).join("");
+const mis=(ACC.sucursales||[]).filter(k=>SUC[k]);if(mis.length)$("suc").value=mis[0];
+const F=["suc","dir","ciudad","fecha","plazo","nombre","dni","tipo","placa","marca","chasis","motor","color","anio"];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const larga=v=>{if(!v)return"";const[y,m,d]=v.split("-").map(Number);return d+" de "+M[m-1]+" de "+y};
+$("fecha").value=today();
+const v=k=>esc($(k).value.trim());
+function setSuc(cambio){const c=SUC[$("suc").value]||SUC.R1;$("page").style.backgroundImage="url("+c.img+")";if(cambio)$("ciudad").value=c.ciudad}
+$("suc").addEventListener("change",()=>{setSuc(true);render()});
+function render(){
+ const E=esc((SUC[$("suc").value]||SUC.R1).emp);
+ const n=v("nombre");
+ const ap=n.split(/\s+/).length>2?n.split(/\s+/).slice(-2,-1)[0]:n.split(/\s+/).slice(-1)[0];
+ const trato=ap?ap.charAt(0)+ap.slice(1).toLowerCase():"";
+ $("body").innerHTML=`
+<div class="hd"><b>DEPARTAMENTO LEGAL</b><span>${v("ciudad")}, ${esc(larga($("fecha").value))}</span></div>
+<p class="ttl">AVISO DE DENUNCIA ANTE LA DPI Y JUZGADO DE PAZ<br>POR APODERAMIENTO ILEGÍTIMO DE UNIDAD</p>
+<p style="text-align:left">Señor<br><b>${n}</b><br>Identidad No. ${v("dni")}<br>${$("dir").value.trim()?"Dirección: "+v("dir")+"<br>":""}Presente</p>
+<p>Estimado señor ${trato}:</p>
+<p>Por medio de la presente, el Departamento Legal de ${E} le notifica que usted se ha apoderado ilegítimamente de la siguiente unidad, propiedad de ${E}, y la mantiene en su poder sin pagarla y sin autorización de la empresa:</p>
+<table><tr><td>Tipo</td><td>${v("tipo")}</td><td>Placa</td><td>${v("placa")}</td></tr>
+<tr><td>Marca / Modelo</td><td>${v("marca")}</td><td>Color</td><td>${v("color")}</td></tr>
+<tr><td>Chasis</td><td>${v("chasis")}</td><td>Año</td><td>${v("anio")}</td></tr>
+<tr><td>Motor</td><td>${v("motor")}</td><td></td><td></td></tr></table>
+<p>La unidad no ha sido pagada y su dominio sigue siendo de ${E} conforme al contrato suscrito. Quedarse con ella sin pagarla ni devolverla equivale a un <b>robo</b> de la propiedad de la empresa, y constituye el delito de <b>Apropiación y Retención Indebidas</b>, tipificado en el <b>Artículo 371 del Código Penal</b> (Decreto No. 130-2017), sancionado con las penas del Artículo 365 del mismo Código: <b>de dos (2) a cuatro (4) años de prisión</b>.</p>
+<p>En virtud de lo anterior, se le concede un plazo improrrogable de <b>${v("plazo")}</b> a partir de la recepción de esta carta para presentarse a nuestras oficinas a ponerse al día con su obligación o hacer la entrega voluntaria de la unidad.</p>
+<p>Vencido ese plazo, sin más aviso, ${E} procederá a:</p>
+<ol><li>Interponer <b>denuncia penal ante la Dirección Policial de Investigaciones (DPI)</b> por el apoderamiento y la apropiación indebida de la unidad.</li>
+<li>Reportar la unidad en la DPI por ${$("placa").value.trim()?"placa, ":""}número de chasis y motor, para que sea <b>detenida y decomisada donde se encuentre circulando</b>, y usted sea citado a responder ante las autoridades.</li>
+<li>Presentar la acción ante el <b>Juzgado de Paz</b> competente para obtener la orden de secuestro de la unidad. Todos los gastos legales y costas correrán por su cuenta.</li></ol>
+<p>Esta es su última oportunidad de resolver el caso antes de que se inicie el proceso penal. Preséntese de inmediato a nuestras oficinas.</p>
+<p style="text-align:left">Atentamente,</p>
+<div class="rec"><b>Recibido por el cliente:</b><br>Nombre: ___________________________<br>Fecha: __________ &nbsp; Firma: ______________</div>`;
+ const b=$("body");let fs=12.8;b.style.fontSize=fs+"px";
+ while(b.scrollHeight>b.clientHeight+1&&fs>10){fs-=.2;b.style.fontSize=fs+"px"}
+ $("msg").textContent=fs<11.2?"Texto ajustado para caber en una página.":"";
+ 
+}
+function fit(){const w=$("prev").clientWidth;const k=Math.min(1,w/816);$("sc").style.transform="scale("+k+")";$("prev").style.height=1056*k+"px"}
+const ro=new ResizeObserver(fit);ro.observe($("prev"));
+$("f").addEventListener("input",render);
+$("f").addEventListener("submit",e=>e.preventDefault());
+$("clr").addEventListener("click",()=>{["nombre","dni","dir","placa","marca","chasis","motor","color","anio"].forEach(k=>$(k).value="");$("fecha").value=today();render();$("nombre").focus()});
+async function hacerPDF(){
+ const sc=$("sc"),old=sc.style.transform;sc.style.transform="none";
+ const cv=await html2canvas($("page"),{scale:2.5,backgroundColor:"#fff"});
+ sc.style.transform=old;
+ const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:"in",format:"letter"});
+ doc.addImage(cv.toDataURL("image/jpeg",.9),"JPEG",0,0,8.5,11);
+ const nm=($("nombre").value.trim()||"cliente").replace(/[^\p{L}\p{N} ]/gu,"").replace(/\s+/g," ");
+ return {doc,filename:"Carta legal - "+nm+".pdf"};
+}
+const falta=()=>["nombre","dni","chasis","motor"].filter(k=>!$(k).value.trim());
+$("pdf").addEventListener("click",async()=>{
+ const m=$("msg");if(falta().length){m.textContent="Falta llenar: "+falta().join(", ");return}
+ m.textContent="Generando PDF…";
+ try{const {doc,filename}=await hacerPDF();doc.save(filename);m.textContent="PDF listo: "+filename}
+ catch(e){m.textContent="No se pudo generar: "+(e&&e.message||e)}
+});
+if(navigator.canShare&&navigator.canShare({files:[new File([""],"a.pdf",{type:"application/pdf"})]})){$("shr").hidden=false}
+$("shr").addEventListener("click",async()=>{
+ const m=$("msg");if(falta().length){m.textContent="Falta llenar: "+falta().join(", ");return}
+ m.textContent="Generando PDF…";
+ try{const {doc,filename}=await hacerPDF();const f=new File([doc.output("blob")],filename,{type:"application/pdf"});await navigator.share({files:[f],title:filename});m.textContent=""}
+ catch(e){if(e&&e.name!=="AbortError")m.textContent="No se pudo compartir: "+(e.message||e);else m.textContent=""}
+});
+setSuc(true);
+render();
+}
+</script>
+</body></html>
