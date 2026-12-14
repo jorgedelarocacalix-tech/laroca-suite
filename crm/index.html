@@ -4530,27 +4530,46 @@ function crmMisNombres(){
   (DB.users||[]).forEach(function(u){if(String(u.id).toLowerCase()===cid&&u.name&&n.indexOf(u.name)<0)n.push(u.name);});
   return n;
 }
+var _crmBotOn=null,_crmBotAt=0;
 function crmRevisarPendientes(){
   if(!CU)return;
   var nombres=crmMisNombres();if(!nombres.length)return;
+  var H={headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}};
   var lista=nombres.map(function(x){return '"'+String(x).replace(/"/g,'')+'"';}).join(',');
-  fetch(SB_URL+'/rest/v1/wa_conversaciones?select=telefono,nombre&canal=eq.messenger&respondido_at=is.null&atendido_por=in.('+encodeURIComponent(lista)+')',
-    {headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY}})
-  .then(function(r){return r.json();})
-  .then(function(rows){
-    if(!Array.isArray(rows))return;
-    var n=rows.length;
+  var norm=function(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim();};
+  var mis=nombres.map(norm);
+  var desde=new Date(Date.now()-7*864e5).toISOString();
+  var pBot=(Date.now()-_crmBotAt<300000&&_crmBotOn!==null)?Promise.resolve(_crmBotOn):
+    fetch(SB_URL+'/rest/v1/wa_bot_config?select=activo&limit=1',H).then(function(r){return r.json();}).then(function(r){_crmBotAt=Date.now();_crmBotOn=!!(r&&r[0]&&r[0].activo);return _crmBotOn;}).catch(function(){return false;});
+  Promise.all([
+    fetch(SB_URL+'/rest/v1/wa_conversaciones?select=telefono,nombre&canal=eq.messenger&respondido_at=is.null&atendido_por=in.('+encodeURIComponent(lista)+')',H).then(function(r){return r.json();}),
+    fetch(SB_URL+'/rest/v1/wa_conversaciones?select=telefono,nombre,atendido_por,bot_activo,ultimo_entrante_at,ultimo_saliente_at&or=(canal.eq.whatsapp,canal.is.null)&ultimo_entrante_at=gte.'+encodeURIComponent(desde),H).then(function(r){return r.json();}),
+    pBot
+  ]).then(function(res){
+    var msgr=Array.isArray(res[0])?res[0]:[];
+    var botOn=res[2];
+    // WhatsApp pendiente: el último mensaje es del cliente, lo atiende una persona (no el bot) y es mío o de nadie
+    var wa=(Array.isArray(res[1])?res[1]:[]).filter(function(c){
+      if(!c.ultimo_entrante_at)return false;
+      if(c.ultimo_saliente_at&&new Date(c.ultimo_saliente_at)>=new Date(c.ultimo_entrante_at))return false;
+      if(botOn&&c.bot_activo!==false)return false;
+      return !c.atendido_por||mis.indexOf(norm(c.atendido_por))>=0;
+    });
+    var n=msgr.length+wa.length;
     if(n>_crmPend&&_crmPend>=0)crmBeep();
     _crmPend=n;
     var w=document.getElementById('crm-pend');
     if(!n){if(w)w.remove();return;}
     if(!w){w=document.createElement('div');w.id='crm-pend';
-      w.style.cssText='position:fixed;left:16px;bottom:16px;z-index:1900;background:#dc2626;color:#fff;border-radius:24px;padding:10px 16px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;animation:crmPulse 1.6s infinite;';
-      w.onclick=function(){goTo('whatsapp');};document.body.appendChild(w);
+      w.style.cssText='position:fixed;left:16px;bottom:16px;z-index:1900;background:#dc2626;color:#fff;border-radius:24px;padding:10px 16px;font-size:13px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;animation:crmPulse 1.6s infinite;max-width:calc(100vw - 32px);';
+      w.onclick=function(){goTo('whatsapp');setTimeout(function(){waSinResp=true;var b=document.getElementById('wa-sinresp-btn');if(b)b.classList.add('on');if(typeof waRenderList==='function')waRenderList();},600);};document.body.appendChild(w);
       if(!document.getElementById('crm-pend-css')){var st=document.createElement('style');st.id='crm-pend-css';st.textContent='@keyframes crmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}';document.head.appendChild(st);}
     }
-    w.textContent='💬 '+n+' chat'+(n>1?'s':'')+' de Messenger sin contestar';
-    w.title=rows.map(function(r){return r.nombre;}).join(', ');
+    var partes=[];
+    if(msgr.length)partes.push('💬 '+msgr.length+' Messenger');
+    if(wa.length)partes.push('🟢 '+wa.length+' WhatsApp');
+    w.textContent=partes.join(' · ')+' sin contestar';
+    w.title=msgr.concat(wa).map(function(r){return r.nombre||r.telefono;}).join(', ');
   }).catch(function(){});
 }
 function crmBeep(){
