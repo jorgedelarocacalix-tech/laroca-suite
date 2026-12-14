@@ -1003,7 +1003,7 @@ function openMov(id){document.getElementById(id).classList.add('open');}
 function closeMov(id){document.getElementById(id).classList.remove('open');}
 function openSB(){document.getElementById('sidebar').classList.add('open');document.getElementById('sb-ov').classList.add('open');}
 function closeSB(){document.getElementById('sidebar').classList.remove('open');document.getElementById('sb-ov').classList.remove('open');}
-function toast(msg,type){var t=document.getElementById('toast');t.textContent=(type==='ok'?'✅ ':'❌ ')+msg;t.className='toast '+(type||'ok')+' show';setTimeout(function(){t.classList.remove('show');},3000);}
+function toast(msg,type){var t=document.getElementById('toast');t.textContent=(type==='err'?'❌ ':type===''?'⏳ ':'✅ ')+msg;t.className='toast '+(type===''?'':(type||'ok'))+' show';setTimeout(function(){t.classList.remove('show');},3000);}
 function delCall(callId,clientId,cid){
   if(!confirm('¿Borrar esta gestión?'))return;
   DB.calls=DB.calls.filter(function(c){return c.id!==callId;});
@@ -4286,7 +4286,7 @@ function waLoadMessages(tel){
           if(m.media_url.includes('twilio.com')){
             var imgId='wimg-'+Math.random().toString(36).slice(2);
             var cachedSrc=_waImgCache[m.media_url]||'';
-            body+='<img id="'+imgId+'" src="'+cachedSrc+'" style="max-width:200px;border-radius:8px;display:block;margin-bottom:4px;min-height:'+(cachedSrc?'0':'40')+'px;background:'+(cachedSrc?'transparent':'#f0f0f0')+'" />';
+            body+='<img id="'+imgId+'" src="'+cachedSrc+'" onclick="waVerImg(this.src)" style="cursor:zoom-in;max-width:200px;border-radius:8px;display:block;margin-bottom:4px;min-height:'+(cachedSrc?'0':'40')+'px;background:'+(cachedSrc?'transparent':'#f0f0f0')+'" />';
             if(!cachedSrc){
               setTimeout(function(id,url){
                 fetch(WA_URL+'/api/media-proxy?url='+encodeURIComponent(url),{headers:waH()})
@@ -4307,7 +4307,7 @@ function waLoadMessages(tel){
               }.bind(null,imgId,m.media_url),0);
             }
           } else {
-            body+='<img src="'+m.media_url+'" style="max-width:200px;border-radius:8px;display:block;margin-bottom:4px;" />';
+            body+='<img src="'+m.media_url+'" loading="lazy" onclick="waVerImg(this.src)" style="cursor:zoom-in;max-width:200px;border-radius:8px;display:block;margin-bottom:4px;" />';
           }
         }
       }
@@ -4318,6 +4318,19 @@ function waLoadMessages(tel){
     waMsgrVentana(tel,msgs);
   })
   .catch(function(e){console.error('wa-msgs:',e);});
+}
+// Visor de imágenes del chat: pantalla completa, tocar fuera o ✕ para cerrar, abrir/descargar
+function waVerImg(src){
+  if(!src)return;
+  var ov=document.createElement('div');ov.id='wa-img-ov';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:10000;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:12px;';
+  ov.innerHTML='<div style="position:absolute;top:12px;right:12px;display:flex;gap:8px;">'
+    +'<a href="'+src+'" target="_blank" rel="noopener" download style="background:#fff;color:#111;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;text-decoration:none;">⬇ Abrir / descargar</a>'
+    +'<button onclick="document.getElementById(\'wa-img-ov\').remove()" style="background:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer;">✕</button></div>'
+    +'<img src="'+src+'" style="max-width:100%;max-height:88vh;object-fit:contain;border-radius:6px;touch-action:pinch-zoom;" />';
+  ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  document.addEventListener('keydown',function esc(e){if(e.key==='Escape'){var o=document.getElementById('wa-img-ov');if(o)o.remove();document.removeEventListener('keydown',esc);}});
+  document.body.appendChild(ov);
 }
 // Messenger solo deja escribir hasta 24 h después del último mensaje del cliente
 function waMsgrVentana(tel,msgs){
