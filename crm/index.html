@@ -4083,6 +4083,7 @@ function vWhatsApp(){
   return '<div class="page-hdr" style="margin-bottom:16px;"><div class="page-ttl">💬 WhatsApp</div>'+
   '<div style="display:flex;gap:8px;">'+
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
+  '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="crmAlertasActivar()" title="Recibir aviso en este celular cuando te asignen un chat">🔔 Alertas</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waBotPanel()">🤖 Chatbot</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waConfigURL()">⚙️ URL</button>'+
@@ -4225,7 +4226,7 @@ function waEsSup(){if(_waYo)return !!_waYo.supervisor;return !!(CU&&(CU.role==='
 function waPuedeResponder(c){return !c.atendido_por||waEsSup()||waEsMio(c);}
 function waEsperaMin(c){if(!c.ultimo_entrante_at)return null;var e=new Date(c.ultimo_entrante_at).getTime();var s=c.ultimo_saliente_at?new Date(c.ultimo_saliente_at).getTime():0;if(s>=e)return null;return Math.max(0,Math.floor((Date.now()-e)/60000));}
 function waFmtMin(m){return m<60?m+' min':(m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d');}
-function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
+function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
 function waReasignar(tel,sel){
   var v=sel.value;if(!v)return;
   fetch(WA_URL+'/api/conversacion/reasignar',{method:'POST',headers:waH(),body:JSON.stringify({telefono:tel,vendedor:v})})
@@ -4275,6 +4276,101 @@ function waResumenVend(){
       :'<div class="empty-st">Todavía no hay chats asignados.</div>')
     +'<div style="font-size:11px;color:var(--t3);margin-top:10px;">“Esperando” = el último mensaje es del cliente y nadie le ha contestado.</div></div>';
   document.body.appendChild(ov);
+}
+// ── 📣 Difusión por Messenger: manual + automática con rotación (video → imagen → saludo…) ──
+var _dif={info:null,texto:'',media:[],piezas:[],cfg:{},confirmar:false,empresas:['La Roca','La Roca Motors','Su Mueble']};
+function difAbrir(){
+  toast('Cargando difusión...','');
+  fetch(WA_URL+'/api/difusion/info',{headers:waH()}).then(function(r){return r.json();}).then(function(d){
+    if(d.error)throw new Error(d.error);
+    _dif.info=d;_dif.cfg=d.config||{};_dif.piezas=(_dif.cfg.piezas||[]).slice();
+    if(!_dif.piezas.length&&(_dif.cfg.texto||(_dif.cfg.imagenes||[]).length))_dif.piezas=[{texto:_dif.cfg.texto||'',media:(_dif.cfg.imagenes||[]).map(function(u){return{url:u,tipo:'image'};})}];
+    if(_dif.cfg.empresas&&_dif.cfg.empresas.length)_dif.empresas=_dif.cfg.empresas.slice();
+    _dif.confirmar=false;difRender();
+  }).catch(function(e){toast('No se pudo abrir: '+e.message,'err');});
+}
+function difCerrar(){var o=document.getElementById('dif-ov');if(o)o.remove();}
+function difMediaHtml(m,quitar){
+  var th=m.tipo==='video'?'<video src="'+m.url+'" style="width:100%;height:100%;object-fit:cover;" muted></video><span style="position:absolute;bottom:2px;left:4px;font-size:12px;">🎥</span>':'<img src="'+m.url+'" style="width:100%;height:100%;object-fit:cover;">';
+  return '<div style="position:relative;width:64px;height:64px;border-radius:8px;overflow:hidden;background:#f3f4f6;flex-shrink:0;">'+th+(quitar?'<button onclick="'+quitar+'" style="position:absolute;top:2px;right:2px;border:none;background:#0009;color:#fff;border-radius:50%;width:20px;height:20px;font-size:11px;cursor:pointer;">✕</button>':'')+'</div>';
+}
+function difPiezaTipo(pz){var v=(pz.media||[]).some(function(m){return m.tipo==='video';});var i=(pz.media||[]).length;return v?'🎥 Video':(i?'🖼 Imagen':'💬 Mensaje');}
+function difRender(){
+  var d=_dif.info||{},pe=d.porEmpresa||{},c=_dif.cfg||{};
+  var nom={'La Roca':'La Roca','La Roca Motors':'Motors','Su Mueble':'Su Mueble'};
+  var disp=_dif.empresas.reduce(function(a,e){return a+(pe[e]||0);},0);
+  var chips=Object.keys(nom).map(function(e){var on=_dif.empresas.indexOf(e)>=0;return '<label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:10px;cursor:pointer;"><input type="checkbox" '+(on?'checked':'')+' onchange="difEmp(\''+e+'\',this.checked)"> '+nom[e]+' <b>('+(pe[e]||0)+')</b></label>';}).join('');
+  var sig=_dif.piezas.length?((Number(c.indice)||0)%_dif.piezas.length):0;
+  var piezas=_dif.piezas.map(function(pz,i){
+    return '<div style="border:1.5px solid '+(i===sig&&c.activa?'#1877f2':'var(--border)')+';border-radius:10px;padding:8px;margin-bottom:6px;display:flex;gap:8px;align-items:flex-start;">'
+      +'<div style="font-size:11px;font-weight:800;min-width:56px;">#'+(i+1)+'<br><span style="font-weight:600;color:var(--t2);">'+difPiezaTipo(pz)+'</span>'+(i===sig&&c.activa?'<br><span style="color:#1877f2;">▶ sigue</span>':'')+'</div>'
+      +'<div style="flex:1;min-width:0;"><div style="font-size:12px;white-space:pre-wrap;max-height:54px;overflow:hidden;">'+waEsc(pz.texto||'')+'</div><div style="display:flex;gap:4px;margin-top:4px;">'+(pz.media||[]).map(function(m){return difMediaHtml(m);}).join('')+'</div></div>'
+      +'<div style="display:flex;flex-direction:column;gap:3px;"><button class="ytab" style="font-size:10px;padding:2px 6px;" onclick="difMover('+i+',-1)">▲</button><button class="ytab" style="font-size:10px;padding:2px 6px;" onclick="difMover('+i+',1)">▼</button><button class="ytab" style="font-size:10px;padding:2px 6px;" onclick="_dif.piezas.splice('+i+',1);difRender()">🗑</button></div></div>';
+  }).join('');
+  var hist=(d.historial||[]).map(function(h){return '<div style="font-size:11px;color:var(--t2);">'+new Date(h.fecha).toLocaleString('es-HN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' — ✅ '+h.enviados+(h.fallidos?' · ❌ '+h.fallidos:'')+'</div>';}).join('');
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:16px;">📣 Difusión por Messenger</b><button class="btn-out" style="padding:4px 10px;" onclick="difCerrar()">✕</button></div>'
+    +'<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;font-size:12px;color:#1e3a8a;margin-bottom:10px;line-height:1.5;">Messenger solo deja escribirle a quien <b>escribió en las últimas 24 h</b>. Ahora pueden recibir: <b style="font-size:15px;">'+disp+'</b> de '+(d.totalMessenger||0)+' chats. A nadie le llega más de una difusión cada 2 días.</div>'
+    +'<div style="margin-bottom:8px;">'+chips+'</div>'
+    +'<textarea id="dif-txt" rows="3" placeholder="Mensaje: promoción, saludo, ¡estamos a la orden!..." style="width:100%;font-size:13px;padding:8px;border:1.5px solid var(--border);border-radius:8px;box-sizing:border-box;" oninput="_dif.texto=this.value">'+waEsc(_dif.texto)+'</textarea>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0;">'+_dif.media.map(function(m,i){return difMediaHtml(m,'_dif.media.splice('+i+',1);difRender()');}).join('')
+    +'<label class="ytab" style="font-size:12px;cursor:pointer;">🖼 Imagen<input type="file" accept="image/*" style="display:none" onchange="difSubir(this,\'image\')"></label>'
+    +'<label class="ytab" style="font-size:12px;cursor:pointer;">🎥 Video<input type="file" accept="video/mp4,video/quicktime,video/*" style="display:none" onchange="difSubir(this,\'video\')"></label></div>'
+    +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">'
+    +'<button class="btn-p" style="width:auto;padding:9px 14px;'+(_dif.confirmar?'background:#dc2626;':'background:#1877f2;')+'" onclick="difEnviarAhora()">'+(_dif.confirmar?'¿Seguro? Toca otra vez para enviar a '+disp:'📤 Enviar ahora a '+disp)+'</button>'
+    +'<button class="btn-s" style="padding:9px 14px;" onclick="difAgregarPieza()">➕ Agregar a la rotación automática</button></div>'
+    +'<div style="border-top:1px solid var(--border);padding-top:10px;"><b>🔁 Difusión automática</b>'
+    +'<div style="font-size:12px;color:var(--t2);margin:4px 0 8px;">Cada vez manda el siguiente mensaje de la lista (ej. #1 video → #2 imagen → #3 saludo → otra vez #1).</div>'
+    +'<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;margin-bottom:8px;">'
+    +'<label style="display:flex;gap:5px;align-items:center;font-weight:700;"><input type="checkbox" id="dif-activa" '+(c.activa?'checked':'')+'> Activa</label>'
+    +'<label>Cada <select id="dif-dias">'+[1,2,3,4,5,6,7].map(function(n){return '<option '+((Number(c.cada_dias)||2)===n?'selected':'')+'>'+n+'</option>';}).join('')+'</select> día(s)</label>'
+    +'<label>a las <select id="dif-hora">'+[7,8,9,10,11,12,13,14,15,16,17,18,19,20].map(function(n){return '<option value="'+n+'" '+((Number(c.hora)||10)===n?'selected':'')+'>'+(n>12?n-12+' pm':n+(n===12?' pm':' am'))+'</option>';}).join('')+'</select></label></div>'
+    +(piezas||'<div style="font-size:12px;color:var(--t3);padding:8px 0;">Todavía no hay mensajes en la rotación. Escribe uno arriba y toca “➕ Agregar a la rotación”.</div>')
+    +'<button class="btn-p" style="width:auto;padding:9px 14px;margin-top:6px;" onclick="difGuardar()">💾 Guardar automática</button>'
+    +(c.ultima_corrida?'<div style="font-size:11px;color:var(--t2);margin-top:6px;">Última automática: '+new Date(c.ultima_corrida).toLocaleString('es-HN')+'</div>':'')
+    +'</div>'
+    +(hist?'<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:10px;"><b style="font-size:12px;">Últimos envíos</b>'+hist+'</div>':'');
+  var ov=document.getElementById('dif-ov');
+  if(!ov){ov=document.createElement('div');ov.id='dif-ov';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';ov.onclick=function(e){if(e.target===ov)difCerrar();};document.body.appendChild(ov);}
+  ov.innerHTML='<div style="background:var(--card,#fff);border-radius:12px;padding:16px;width:min(620px,100%);max-height:92vh;overflow:auto;">'+h+'</div>';
+}
+function difEmp(e,on){var i=_dif.empresas.indexOf(e);if(on&&i<0)_dif.empresas.push(e);if(!on&&i>=0)_dif.empresas.splice(i,1);_dif.confirmar=false;difRender();}
+function difMover(i,d){var j=i+d;if(j<0||j>=_dif.piezas.length)return;var t=_dif.piezas[i];_dif.piezas[i]=_dif.piezas[j];_dif.piezas[j]=t;difRender();}
+function difSubir(input,tipo){
+  var f=input.files&&input.files[0];input.value='';if(!f)return;
+  var max=tipo==='video'?25:8;if(f.size>max*1024*1024){toast((tipo==='video'?'El video':'La imagen')+' no puede pesar más de '+max+' MB','err');return;}
+  if(_dif.media.length>=5){toast('Máximo 5 archivos por mensaje','err');return;}
+  var ext=(f.name.split('.').pop()||(tipo==='video'?'mp4':'jpg')).toLowerCase().replace(/[^a-z0-9]/g,'');
+  var nombre='difusion/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  toast('Subiendo '+(tipo==='video'?'video':'imagen')+'...','');
+  fetch(SB_URL+'/storage/v1/object/wa-archivos/'+nombre,{method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':f.type||(tipo==='video'?'video/mp4':'image/jpeg'),'x-upsert':'true'},body:f})
+  .then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t.slice(0,120));});
+    _dif.media.push({url:SB_URL+'/storage/v1/object/public/wa-archivos/'+nombre,tipo:tipo});_dif.texto=(document.getElementById('dif-txt')||{}).value||_dif.texto;toast('Listo','ok');difRender();})
+  .catch(function(e){toast('No se pudo subir: '+e.message,'err');});
+}
+function difEnviarAhora(){
+  _dif.texto=(document.getElementById('dif-txt')||{}).value||'';
+  if(!_dif.texto.trim()&&!_dif.media.length){toast('Escribe un mensaje o agrega una imagen o video','err');return;}
+  if(!_dif.empresas.length){toast('Marca al menos una página','err');return;}
+  if(!_dif.confirmar){_dif.confirmar=true;difRender();return;}
+  _dif.confirmar=false;toast('Enviando difusión... no cierres el CRM','');
+  fetch(WA_URL+'/api/difusion/enviar',{method:'POST',headers:waH(),body:JSON.stringify({texto:_dif.texto,media:_dif.media,empresas:_dif.empresas})})
+  .then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw new Error(j.error||'error');return j;});})
+  .then(function(j){toast('Difusión enviada: '+j.enviados+' cliente(s)'+(j.fallidos?' · '+j.fallidos+' con error':''),'ok');_dif.texto='';_dif.media=[];difAbrir();})
+  .catch(function(e){toast('No se envió: '+e.message,'err');difRender();});
+}
+function difAgregarPieza(){
+  _dif.texto=(document.getElementById('dif-txt')||{}).value||'';
+  if(!_dif.texto.trim()&&!_dif.media.length){toast('Escribe un mensaje o agrega una imagen o video','err');return;}
+  if(_dif.piezas.length>=10){toast('Máximo 10 mensajes en la rotación','err');return;}
+  _dif.piezas.push({texto:_dif.texto,media:_dif.media.slice()});_dif.texto='';_dif.media=[];difRender();
+  toast('Agregado a la rotación. Toca “Guardar automática” para que quede.','ok');
+}
+function difGuardar(){
+  var body={activa:document.getElementById('dif-activa').checked,cada_dias:document.getElementById('dif-dias').value,hora:document.getElementById('dif-hora').value,piezas:_dif.piezas,empresas:_dif.empresas};
+  fetch(WA_URL+'/api/difusion/config',{method:'PUT',headers:waH(),body:JSON.stringify(body)})
+  .then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw new Error(j.error||'error');return j;});})
+  .then(function(j){_dif.cfg=j.config;toast(j.config.activa?'Difusión automática guardada y activa':'Guardado (automática apagada)','ok');difRender();})
+  .catch(function(e){toast('No se guardó: '+e.message,'err');});
 }
 function waVerVend(n){var o=document.getElementById('wa-res-ov');if(o)o.remove();waVendFilt=n;var s=document.getElementById('wa-vend-sel');waVendOpts();if(s)s.value=n;waRenderList();}
 
