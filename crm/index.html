@@ -4505,6 +4505,11 @@ function waLoadMessages(tel){
           }
         }
       }
+      if(/^(💬 Comentó|⚠️ Queja en comentario)/.test(m.contenido||'')){
+        // Comentario en una publicación: mostrar con contexto (texto de la publicación y enlace)
+        var ctx=waEsc(m.contenido).replace(/(https:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener" style="color:#1877f2;font-weight:700;">Ver publicación ↗</a>').replace(/\n/g,'<br>');
+        return '<div class="wa-bubble in" style="background:#eff6ff;border:1px solid #bfdbfe;max-width:85%;"><div style="font-size:10px;font-weight:800;color:#1e40af;margin-bottom:4px;">📢 COMENTARIO EN FACEBOOK</div>'+body+'<div style="font-size:12.5px;line-height:1.45;">'+ctx+'</div><div class="wa-btime">'+t+'</div></div>';
+      }
       body+=(m.contenido&&m.contenido!=='[📄 PDF]'&&m.contenido!=='[📷 Imagen]'?m.contenido:'');
       return '<div class="wa-bubble '+(out?'out':'in')+'">'+body+'<div class="wa-btime">'+t+'</div></div>';
     }).join('');
