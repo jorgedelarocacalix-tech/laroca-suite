@@ -807,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261213-3';
+var APP_VERSION='20261214-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -2469,8 +2469,10 @@ function renderHome(){
   if(USER&&USER.rol==='admin'){rn.style.cssText='background:var(--greenbg);color:var(--green);border:1px solid rgba(26,122,60,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent='Administrador - acceso completo. Sube PDFs y gestiona carteras.';}
   else if(USER&&USER.rol==='gerente'){rn.style.cssText='background:var(--purplebg,#f3e8ff);color:var(--purple,#7c3aed);border:1px solid rgba(124,58,237,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent='Gerente — Vista global y análisis IA';}
   else{rn.style.cssText='background:var(--bluebg);color:var(--blue);border:1px solid rgba(26,85,160,.2);border-radius:5px;padding:9px 13px;font-family:var(--mono);font-size:11px;margin-bottom:16px';rn.textContent=(USER?USER.nombre:'') + ' - Registra promesas y visitas en tu cartera';}
-  if(USER&&(USER.rol==='gerente'||USER.rol==='admin')){document.getElementById('home-zone').classList.add('wide');_renderGerentePanel();renderAccesos();}
-  else{document.getElementById('home-zone').classList.remove('wide');var gp=document.getElementById('gerente-panel');if(gp)gp.style.display='none';var ap=document.getElementById('accesos-panel');if(ap)ap.style.display='none';}
+  if(USER&&(USER.rol==='gerente'||USER.rol==='admin')){document.getElementById('home-zone').classList.add('wide');_renderGerentePanel();}
+  else{document.getElementById('home-zone').classList.remove('wide');var gp=document.getElementById('gerente-panel');if(gp)gp.style.display='none';}
+  var ap=document.getElementById('accesos-panel');
+  if(puedeVerMonitoreo())renderAccesos();else if(ap){ap.style.display='none';ap.innerHTML='';}
   var dz=document.getElementById('drop-zone');
   dz.className='drop-zone'+(canUpload()?'':' disabled');
   document.getElementById('drop-lbl').textContent=canUpload()?'Arrastra el PDF aqui o haz clic':'Inicia sesion para subir PDFs';
@@ -2545,9 +2547,17 @@ if(!_accPingT)_accPingT=setInterval(_accPing,ACC_PING_MIN*60*1000);
 // "¿Sigues trabajando?" con cuenta regresiva de 60 s; si no responde, se cierra la sesion.
 // No aplica al admin ni al dueño. Cada aviso/cierre queda en cobranza_accesos para el Monitoreo.
 var INACT_MIN=5,INACT_SEG=60,_inactCuenta=null,_inactT=null;
+// Monitoreo de conexiones: SOLO admin, Jorge, Milagro e Isis (decision de Jorge 2026-12-14).
+// Por PIN directo USER.codigo trae el PIN, no el codigo RRHH: por eso tambien se compara el nombre.
+function puedeVerMonitoreo(){
+  if(!USER)return false;
+  if(USER.rol==='admin')return true;
+  if(['v_jor','v_mil','v_joh','7777'].indexOf(USER.codigo)!==-1)return true;
+  var n=(USER.nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  return n.indexOf('jorge')===0||n.indexOf('milagro')===0||n.indexOf('isis')===0;
+}
 function _inactAplica(){
-  if(!USER||USER.rol==='admin')return false;
-  if(USER.codigo==='v_jor'||USER.codigo==='7777')return false;
+  if(!USER||puedeVerMonitoreo())return false;
   return true;
 }
 function _inactLog(evento){
@@ -2608,7 +2618,7 @@ function _fmtDia(iso){return new Date(iso).toLocaleDateString('es-HN',{weekday:'
 function _diaKey(iso){var t=new Date(iso);return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 async function renderAccesos(){
   var pn=document.getElementById('accesos-panel');
-  if(!pn||!supa||!USER||(USER.rol!=='gerente'&&USER.rol!=='admin'))return;
+  if(!pn||!supa||!puedeVerMonitoreo()){if(pn){pn.style.display='none';pn.innerHTML='';}return;}
   pn.style.display='';
   var d=new Date();d.setHours(0,0,0,0);
   if(ACC_RANGO==='ayer')d.setDate(d.getDate()-1);
@@ -2624,7 +2634,7 @@ async function renderAccesos(){
   var box='<div style="padding:14px;background:var(--bg2);border:1px solid var(--border2);border-radius:10px">';
   var head='<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px"><span style="font-family:var(--mono);font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em">👥 Monitoreo de Cobranza — quién se conectó y si trabajó</span><div style="display:flex;gap:6px">'+btn('hoy','Hoy')+btn('ayer','Ayer')+btn('7d','7 días')+btn(ACC_RANGO,'↻')+'</div></div>';
   if(!r||r.error){pn.innerHTML=box+head+'<div style="font-size:12px;color:var(--text3)">No se pudo cargar el registro de conexiones.</div></div>';return;}
-  var vis=getVisibles(),todas=vis.length>=Object.keys(CARTERAS).length;
+  var vis=Object.keys(CARTERAS),todas=true; // quienes ven el monitoreo ven todas las tiendas
   var nomCart=function(id){return (CARTERAS[id]&&CARTERAS[id].empresa)||id||'';};
   var per={};
   function P(n,rol){return per[n]||(per[n]={nombre:n,rol:rol,ult:null,carts:{},disp:{},entradas:0,pings:0,activos:0,avisos:0,cierres:0,gest:[],dias:{}});}
