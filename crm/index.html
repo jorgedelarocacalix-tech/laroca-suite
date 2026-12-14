@@ -4210,6 +4210,11 @@ function waOpenConv(tel){
     :'<span style="font-size:10px;background:#25D366;color:#fff;padding:2px 7px;border-radius:6px;font-weight:700;margin-left:6px;">📱 WhatsApp</span>';
   var inputBar=esMessenger
     ? '<div class="wa-inp-bar">'
+      +'<label class="wa-btn-rnd wa-btn-img" style="border:1.5px solid var(--border);cursor:pointer;" title="Enviar imagen por Messenger">'
+      +'<input type="file" accept="image/*" style="display:none" onchange="waMsgrAdjunto(this,\'image\')" />🖼</label>'
+      +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar PDF por Messenger">'
+      +'<input type="file" accept=".pdf,application/pdf" style="display:none" onchange="waMsgrAdjunto(this,\'file\')" />📄</label>'
+      +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar desde la carpeta de contenido" onclick="waContenidoAbrir()">📁</label>'
       +'<textarea class="wa-inp" id="wa-inp" placeholder="Responder por Messenger..." rows="1" '
       +'onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();waSend();}"></textarea>'
       +'<button class="wa-btn-rnd wa-btn-send" style="background:#1877f2;" onclick="waSend()">➤</button>'
@@ -4219,6 +4224,7 @@ function waOpenConv(tel){
       +'<input type="file" accept="image/*" style="display:none" onchange="waUploadImg(this,\''+safeT+'\')" />🖼</label>'
       +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar PDF">'
       +'<input type="file" accept=".pdf,application/pdf" style="display:none" onchange="waUploadPDF(this,\''+safeT+'\')" />📄</label>'
+      +'<label class="wa-btn-rnd" style="border:1.5px solid var(--border);cursor:pointer;width:36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-size:16px;" title="Enviar desde la carpeta de contenido" onclick="waContenidoAbrir()">📁</label>'
       +'<textarea class="wa-inp" id="wa-inp" placeholder="Escribe un mensaje..." rows="1" '
       +'onkeydown="if(event.key===\'Enter\'&&!event.shiftKey){event.preventDefault();waSend();}"></textarea>'
       +'<button class="wa-btn-rnd wa-btn-send" onclick="waSend()">➤</button>'
@@ -4309,8 +4315,28 @@ function waLoadMessages(tel){
       return '<div class="wa-bubble '+(out?'out':'in')+'">'+body+'<div class="wa-btime">'+t+'</div></div>';
     }).join('');
     if(wasAtBottom){el.scrollTop=el.scrollHeight;}else{el.scrollTop=prevScroll;}
+    waMsgrVentana(tel,msgs);
   })
   .catch(function(e){console.error('wa-msgs:',e);});
+}
+// Messenger solo deja escribir hasta 24 h después del último mensaje del cliente
+function waMsgrVentana(tel,msgs){
+  var conv=waConvs.find(function(c){return c.telefono===tel;})||{};
+  var av=document.getElementById('wa-msgr-ventana');if(av)av.remove();
+  var bar=document.querySelector('#wa-chat .wa-inp-bar');
+  if((conv.canal||'whatsapp')!=='messenger'||!bar)return;
+  var ult=0;(msgs||[]).forEach(function(m){if(m.direccion==='entrante'){var t=new Date(m.timestamp).getTime();if(t>ult)ult=t;}});
+  var horas=ult?(Date.now()-ult)/36e5:999;
+  var cerrado=horas>=24;
+  [].forEach.call(bar.querySelectorAll('textarea,button,input,label'),function(x){x.style.opacity=cerrado?'.45':'';x.style.pointerEvents=cerrado?'none':'';if(x.tagName==='TEXTAREA'||x.tagName==='BUTTON'||x.tagName==='INPUT')x.disabled=cerrado;});
+  if(cerrado||horas>=20){
+    var d=document.createElement('div');d.id='wa-msgr-ventana';
+    d.style.cssText='font-size:12px;padding:8px 12px;border-radius:8px;margin:6px 10px;line-height:1.4;'+(cerrado?'background:#fee2e2;color:#991b1b;border:1px solid #fecaca;':'background:#fef3c7;color:#92400e;border:1px solid #fde68a;');
+    d.innerHTML=cerrado
+      ?'⛔ Pasaron más de 24 h desde el último mensaje del cliente. Messenger no deja escribirle hasta que él vuelva a escribir. Usa WhatsApp o llamada si tienes su número.'
+      :'⏳ Quedan '+Math.max(0,Math.floor(24-horas))+' h para responder por Messenger (después se cierra la ventana de 24 h).';
+    bar.parentNode.insertBefore(d,bar);
+  }
 }
 
 function waSend(){
@@ -4321,13 +4347,106 @@ function waSend(){
   var conv=waConvs.find(function(c){return c.telefono===waActivePhone;})||{};
   if((conv.canal||'whatsapp')==='messenger'&&conv.messenger_id){
     fetch(WA_URL+'/api/responder-messenger',{method:'POST',headers:waH(),body:JSON.stringify({messenger_id:conv.messenger_id,mensaje:msg})})
+    .then(function(r){return r.json().then(function(j){if(!r.ok||j.error){inp.value=msg;throw new Error(j.error||'error');}});})
     .then(function(){waLoadMessages(waActivePhone);waLoadConvs();})
-    .catch(function(){toast('Error al enviar por Messenger','err');});
+    .catch(function(e){toast('No se envió: '+e.message,'err');});
   } else {
     fetch(WA_URL+'/api/responder',{method:'POST',headers:waH(),body:JSON.stringify({telefono:waActivePhone,mensaje:msg})})
     .then(function(){waLoadMessages(waActivePhone);waLoadConvs();})
     .catch(function(){toast('Error al enviar','err');});
   }
+}
+
+// ── Carpeta de contenido: fotos/PDF del catálogo del chatbot (wa_bot_config.reglas[].medios) ──
+var _waCont={sel:[],items:[]};
+function waContenidoAbrir(){
+  if(!waActivePhone){toast('Abre un chat primero','err');return;}
+  toast('Cargando contenido...','');
+  fetch(WA_URL+'/api/bot/config',{headers:waH()})
+  .then(function(r){return r.json();})
+  .then(function(cfg){
+    var items=[];
+    (cfg.reglas||[]).forEach(function(r){
+      var cat=r.clave||(r.palabras||'').split(',')[0]||'otros';
+      Object.keys(r.medios||{}).forEach(function(ciudad){
+        (r.medios[ciudad]||[]).forEach(function(u){items.push({cat:cat,ciudad:ciudad,url:u,pdf:/\.pdf(\?|$)/i.test(u)});});
+      });
+    });
+    if(!items.length){toast('La carpeta de contenido está vacía','err');return;}
+    _waCont={sel:[],items:items};
+    waContenidoRender('','');
+  })
+  .catch(function(e){toast('No se pudo cargar el contenido','err');console.error(e);});
+}
+function waContenidoRender(fCat,fCiudad){
+  var it=_waCont.items;
+  var cats=[],ciudades=[];
+  it.forEach(function(x){if(cats.indexOf(x.cat)<0)cats.push(x.cat);if(ciudades.indexOf(x.ciudad)<0)ciudades.push(x.ciudad);});
+  var vis=it.filter(function(x){return (!fCat||x.cat===fCat)&&(!fCiudad||x.ciudad===fCiudad);});
+  var chip=function(lbl,on,js){return '<button class="ytab'+(on?' on':'')+'" style="font-size:11px;padding:4px 9px;margin:2px;" onclick="'+js+'">'+lbl+'</button>';};
+  var h='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b>📁 Carpeta de contenido</b>'
+    +'<button class="btn-out" style="padding:4px 10px;" onclick="waContenidoCerrar()">✕</button></div>'
+    +'<div style="margin-bottom:4px;">'+chip('Todas',!fCat,"waContenidoRender('',\'"+fCiudad+"\')")
+    +cats.map(function(c){return chip(c,fCat===c,"waContenidoRender(\'"+c+"\',\'"+fCiudad+"\')");}).join('')+'</div>'
+    +'<div style="margin-bottom:8px;">'+chip('Todas las ciudades',!fCiudad,"waContenidoRender(\'"+fCat+"\','')")
+    +ciudades.map(function(c){return chip(c,fCiudad===c,"waContenidoRender(\'"+fCat+"\',\'"+c+"\')");}).join('')+'</div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;max-height:52vh;overflow:auto;">'
+    +vis.map(function(x){var i=it.indexOf(x);var on=_waCont.sel.indexOf(i)>=0;
+      return '<div onclick="waContenidoToggle('+i+',\''+fCat+'\',\''+fCiudad+'\')" style="position:relative;cursor:pointer;border:3px solid '+(on?'#1877f2':'transparent')+';border-radius:8px;overflow:hidden;background:#f3f4f6;height:92px;display:flex;align-items:center;justify-content:center;">'
+        +(x.pdf?'<span style="font-size:30px;">📄</span>':'<img src="'+x.url+'" loading="lazy" style="width:100%;height:100%;object-fit:cover;">')
+        +(on?'<span style="position:absolute;top:3px;right:5px;background:#1877f2;color:#fff;border-radius:50%;width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;">'+(_waCont.sel.indexOf(i)+1)+'</span>':'')
+        +'</div>';}).join('')
+    +'</div>'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;"><span style="font-size:12px;color:var(--t2);">'+_waCont.sel.length+' seleccionado(s) · se mandan en ese orden</span>'
+    +'<button class="btn-p" style="padding:8px 14px;width:auto;" '+(_waCont.sel.length?'':'disabled')+' onclick="waContenidoEnviar()">Enviar</button></div>';
+  var ov=document.getElementById('wa-cont-ov');
+  if(!ov){ov=document.createElement('div');ov.id='wa-cont-ov';ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';ov.onclick=function(e){if(e.target===ov)waContenidoCerrar();};document.body.appendChild(ov);}
+  ov.innerHTML='<div style="background:var(--card,#fff);border-radius:12px;padding:14px;width:min(560px,100%);max-height:92vh;overflow:auto;">'+h+'</div>';
+}
+function waContenidoToggle(i,fCat,fCiudad){var k=_waCont.sel.indexOf(i);if(k>=0)_waCont.sel.splice(k,1);else _waCont.sel.push(i);waContenidoRender(fCat,fCiudad);}
+function waContenidoCerrar(){var ov=document.getElementById('wa-cont-ov');if(ov)ov.remove();}
+function waContenidoEnviar(){
+  var tel=waActivePhone;var conv=waConvs.find(function(c){return c.telefono===tel;})||{};
+  var esMsgr=(conv.canal||'whatsapp')==='messenger'&&conv.messenger_id;
+  var lista=_waCont.sel.map(function(i){return _waCont.items[i];});
+  waContenidoCerrar();toast('Enviando '+lista.length+' archivo(s)...','');
+  var ok=0;
+  lista.reduce(function(p,x){return p.then(function(){
+    var req=esMsgr
+      ?fetch(WA_URL+'/api/responder-messenger',{method:'POST',headers:waH(),body:JSON.stringify({messenger_id:conv.messenger_id,mediaUrl:x.url,tipo:x.pdf?'file':'image'})})
+      :fetch(WA_URL+'/api/enviar-imagen-url',{method:'POST',headers:waH(),body:JSON.stringify({telefono:tel,mediaUrl:x.url,contenido:x.pdf?'[📄 PDF]':undefined})});
+    return req.then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw new Error(j.error||'error');ok++;});});
+  });},Promise.resolve())
+  .then(function(){toast(ok+' enviado(s) ✅','ok');})
+  .catch(function(e){toast('Se enviaron '+ok+' de '+lista.length+'. Error: '+e.message,'err');})
+  .then(function(){waLoadMessages(tel);waLoadConvs();});
+}
+
+// Messenger: sube foto o PDF a Supabase Storage y lo manda como adjunto (tipo 'image' o 'file')
+function waMsgrAdjunto(input,tipo){
+  if(!input.files||!input.files[0])return;
+  var file=input.files[0];input.value='';
+  var conv=waConvs.find(function(c){return c.telefono===waActivePhone;})||{};
+  if(!conv.messenger_id){toast('Este chat no es de Messenger','err');return;}
+  if(file.size>(tipo==='image'?8:10)*1024*1024){toast(tipo==='image'?'La imagen no puede pesar más de 8 MB':'El PDF no puede pesar más de 10 MB','err');return;}
+  var tel=waActivePhone;
+  toast(tipo==='image'?'Subiendo imagen...':'Subiendo PDF...','');
+  var reader=new FileReader();
+  reader.onload=function(e){
+    var base64=e.target.result.split(',')[1];
+    fetch(WA_URL+'/api/upload-archivo-b64',{method:'POST',headers:waH(),
+      body:JSON.stringify({base64:base64,nombre:file.name,tipo:file.type||(tipo==='image'?'image/jpeg':'application/pdf')})})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(!d.url)throw new Error(d.error||'upload error');
+      return fetch(WA_URL+'/api/responder-messenger',{method:'POST',headers:waH(),
+        body:JSON.stringify({messenger_id:conv.messenger_id,mediaUrl:d.url,tipo:tipo})});
+    })
+    .then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw new Error(j.error||'error');return j;});})
+    .then(function(){toast((tipo==='image'?'Imagen':'PDF')+' enviado por Messenger ✅','ok');waLoadMessages(tel);waLoadConvs();})
+    .catch(function(e){toast('Error al enviar por Messenger: '+e.message,'err');console.error(e);});
+  };
+  reader.readAsDataURL(file);
 }
 
 function waUploadImg(input,tel){
