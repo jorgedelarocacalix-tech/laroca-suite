@@ -4084,6 +4084,7 @@ function vWhatsApp(){
   '<div style="display:flex;gap:8px;">'+
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
   '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
+  '<button class="btn-s" id="wa-btn-conectar" style="font-size:12px;padding:8px 14px;display:none;" onclick="waConectarAbrir()">🔗 Conectar WhatsApp</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="crmAlertasActivar()" title="Recibir aviso en este celular cuando te asignen un chat">🔔 Alertas</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waBotPanel()">🤖 Chatbot</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waConfigURL()">⚙️ URL</button>'+
@@ -4229,7 +4230,7 @@ function waEsSup(){if(_waYo)return !!_waYo.supervisor;return !!(CU&&(CU.role==='
 function waPuedeResponder(c){return !c.atendido_por||waEsSup()||waEsMio(c);}
 function waEsperaMin(c){if(!c.ultimo_entrante_at)return null;var e=new Date(c.ultimo_entrante_at).getTime();var s=c.ultimo_saliente_at?new Date(c.ultimo_saliente_at).getTime():0;if(s>=e)return null;return Math.max(0,Math.floor((Date.now()-e)/60000));}
 function waFmtMin(m){return m<60?m+' min':(m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d');}
-function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;if(!d.supervisor&&d.empresas&&d.empresas.length&&waVendFilt==='todos')waVendFilt='tienda';var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
+function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;if(!d.supervisor&&d.empresas&&d.empresas.length&&waVendFilt==='todos')waVendFilt='tienda';var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';var b3=document.getElementById('wa-btn-conectar');if(b3)b3.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
 function waReasignar(tel,sel){
   var v=sel.value;if(!v)return;
   fetch(WA_URL+'/api/conversacion/reasignar',{method:'POST',headers:waH(),body:JSON.stringify({telefono:tel,vendedor:v})})
@@ -4374,6 +4375,61 @@ function difGuardar(){
   .then(function(r){return r.json().then(function(j){if(!r.ok||j.error)throw new Error(j.error||'error');return j;});})
   .then(function(j){_dif.cfg=j.config;toast(j.config.activa?'Difusión automática guardada y activa':'Guardado (automática apagada)','ok');difRender();})
   .catch(function(e){toast('No se guardó: '+e.message,'err');});
+}
+// ── 🔗 Conectar un número de WhatsApp Business al CRM (registro insertado de Meta, modo coexistencia) ──
+var WA_FB_APP='2205715003527520',WA_FB_CONFIG='1868012930994654',_waCx={empresa:'La Roca',datos:null};
+function waConectarAbrir(){
+  var ov=document.getElementById('wacx-ov');if(ov)ov.remove();
+  ov=document.createElement('div');ov.id='wacx-ov';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+  ov.onclick=function(e){if(e.target===ov)ov.remove();};
+  ov.innerHTML='<div style="background:var(--card,#fff);border-radius:12px;padding:18px;width:min(520px,100%);max-height:92vh;overflow:auto;">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><b style="font-size:16px;">🔗 Conectar WhatsApp de una tienda</b><button class="btn-out" style="padding:4px 10px;" onclick="document.getElementById(\'wacx-ov\').remove()">✕</button></div>'
+    +'<div style="background:#ecfdf5;border:1px solid #a7f3d0;border-radius:10px;padding:10px;font-size:12.5px;color:#065f46;line-height:1.5;margin-bottom:12px;">El número <b>sigue funcionando en el celular</b> de la tienda y además entra al CRM. Ten a mano ese celular con <b>WhatsApp Business actualizado</b>: vas a escanear un código QR.</div>'
+    +'<div style="font-size:13px;font-weight:700;margin-bottom:6px;">1. ¿De qué tienda es el número?</div>'
+    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">'+['La Roca','La Roca Motors','Su Mueble'].map(function(e){return '<button class="ytab'+(_waCx.empresa===e?' on':'')+'" onclick="_waCx.empresa=\''+e+'\';waConectarAbrir()">'+(e==='La Roca'?'La Roca Comercial':e)+'</button>';}).join('')+'</div>'
+    +'<div style="font-size:13px;font-weight:700;margin-bottom:6px;">2. Inicia la conexión</div>'
+    +'<button class="btn-p" style="width:auto;padding:10px 16px;background:#16a34a;" onclick="waConectarIniciar()">Conectar WhatsApp Business de '+(_waCx.empresa==='La Roca'?'La Roca Comercial':_waCx.empresa)+'</button>'
+    +'<div style="font-size:12px;color:var(--t2);margin-top:8px;line-height:1.5;">Se abre una ventana de Facebook: elige la empresa <b>Corporación La Roca</b>, luego <b>“Conectar tu app de WhatsApp Business”</b>, escribe el número y sigue las instrucciones en el celular (te pide escanear un QR).</div>'
+    +'<div id="wacx-res" style="margin-top:12px;font-size:13px;"></div></div>';
+  document.body.appendChild(ov);
+  waConectarSDK(function(){}); // precargar para que la ventana de Facebook no la bloquee el navegador
+}
+function waConectarSDK(cb){
+  if(window.FB&&window._waFbInit)return cb();
+  window.fbAsyncInit=function(){FB.init({appId:WA_FB_APP,autoLogAppEvents:true,xfbml:false,version:'v21.0'});window._waFbInit=1;cb();};
+  if(!document.getElementById('fb-sdk')){var sc=document.createElement('script');sc.id='fb-sdk';sc.async=true;sc.defer=true;sc.crossOrigin='anonymous';sc.src='https://connect.facebook.net/es_LA/sdk.js';document.body.appendChild(sc);}
+}
+window.addEventListener('message',function(ev){
+  if(!/facebook\.com$/.test((function(){try{return new URL(ev.origin).hostname;}catch(e){return '';}})()))return;
+  var d;try{d=JSON.parse(ev.data);}catch(e){return;}
+  if(!d||d.type!=='WA_EMBEDDED_SIGNUP')return;
+  var res=document.getElementById('wacx-res');
+  if(d.event&&/^FINISH/.test(d.event)&&d.data&&d.data.phone_number_id){
+    _waCx.datos=d.data;
+    if(res)res.innerHTML='⏳ Guardando la conexión...';
+    fetch(WA_URL+'/api/wa-meta/conectar',{method:'POST',headers:waH(),body:JSON.stringify({phone_number_id:d.data.phone_number_id,waba_id:d.data.waba_id,empresa:_waCx.empresa})})
+    .then(function(r){return r.json();}).then(function(j){
+      if(!res)return;
+      if(j.error&&!j.ok){res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(j.error)+'</span>';return;}
+      res.innerHTML=j.suscrito?'<div style="color:#166534;font-weight:700;">✅ ¡Conectado! Los mensajes de este número ya entran al CRM.</div>'
+        :'<div style="color:#92400e;"><b>✅ Número conectado.</b> Falta un último paso (la clave permanente de WhatsApp); avísale a Claude para terminarlo.</div>';
+      toast('WhatsApp de '+_waCx.empresa+' conectado','ok');
+    }).catch(function(e){if(res)res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc(e.message)+'</span>';});
+  } else if(d.event==='CANCEL'){
+    if(res)res.innerHTML='<span style="color:#92400e;">Se canceló'+(d.data&&d.data.current_step?' en el paso: '+waEsc(d.data.current_step):'')+'. Puedes intentarlo de nuevo.</span>';
+  } else if(d.event==='ERROR'){
+    if(res)res.innerHTML='<span style="color:#b91c1c;">❌ '+waEsc((d.data&&d.data.error_message)||'Error de Meta')+'</span>';
+  }
+});
+function waConectarIniciar(){
+  var res=document.getElementById('wacx-res');if(res)res.innerHTML='⏳ Abriendo Facebook...';
+  waConectarSDK(function(){
+    FB.login(function(r){
+      if(!r||!r.authResponse){if(res&&!_waCx.datos)res.innerHTML='<span style="color:#92400e;">No se completó la conexión. Si se cerró la ventana, inténtalo de nuevo.</span>';}
+    },{config_id:WA_FB_CONFIG,response_type:'code',override_default_response_type:true,
+       extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}});
+  });
 }
 function waVerVend(n){var o=document.getElementById('wa-res-ov');if(o)o.remove();waVendFilt=n;var s=document.getElementById('wa-vend-sel');waVendOpts();if(s)s.value=n;waRenderList();}
 
