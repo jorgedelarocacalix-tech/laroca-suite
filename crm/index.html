@@ -4085,6 +4085,7 @@ function vWhatsApp(){
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
   '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
   '<button class="btn-s" id="wa-btn-conectar" style="font-size:12px;padding:8px 14px;display:none;" onclick="waConectarAbrir()">🔗 Conectar WhatsApp</button>'+
+  '<button class="btn-s" style="font-size:12px;padding:8px 14px;background:#dcfce7;" onclick="wqAbrir()" title="Vincular un número de WhatsApp al CRM escaneando un código QR">📱 WhatsApp por QR</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waPlAbrir()" title="Mensajes aprobados por WhatsApp: promociones y para escribir a clientes después de 24 horas">📋 Plantillas WhatsApp</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="crmAlertasActivar()" title="Recibir aviso en este celular cuando te asignen un chat">🔔 Alertas</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waBotPanel()">🤖 Chatbot</button>'+
@@ -4431,6 +4432,84 @@ function waConectarIniciar(){
     },{config_id:WA_FB_CONFIG,response_type:'code',override_default_response_type:true,
        extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}});
   });
+}
+// ── 📱 WhatsApp por QR: vincular un número como "dispositivo" (igual que WhatsApp Web). El celular sigue igual. ──
+var _wq={d:null,sel:null,timer:null,form:null};
+function wqCerrar(){var o=document.getElementById('wq-ov');if(o)o.remove();clearInterval(_wq.timer);_wq.timer=null;_wq.sel=null;}
+function wqAbrir(){_wq.sel=null;_wq.form=null;wqCargar();}
+function wqCargar(){
+  fetch(WA_URL+'/api/wa-web/lineas',{headers:waH()}).then(function(r){return r.json();}).then(function(d){_wq.d=d;wqRender();})
+  .catch(function(e){_wq.d={error:e.message};wqRender();});
+}
+function wqRender(){
+  var ov=document.getElementById('wq-ov');
+  if(!ov){ov=document.createElement('div');ov.id='wq-ov';ov.style.cssText='position:fixed;inset:0;background:#0006;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';ov.onclick=function(e){if(e.target===ov)wqCerrar();};document.body.appendChild(ov);}
+  var d=_wq.d||{},sup=d.supervisor,h='<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;">';
+  h+='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div style="font-size:17px;font-weight:800;">📱 WhatsApp por QR</div><button class="btn-s" onclick="wqCerrar()">✕</button></div>';
+  h+='<div style="font-size:12px;color:var(--t3);margin-bottom:12px;line-height:1.5;">El número <b>sigue funcionando normal en el celular</b>. Los chats también entran al CRM y se pueden contestar desde aquí. ⚠️ No usar para mandar mensajes masivos: WhatsApp puede bloquear el número.</div>';
+  if(d.error){h+='<div style="color:#b91c1c;">❌ '+waEsc(d.error)+'</div>';}
+  else if(_wq.form){
+    var f=_wq.form,vs={};(waConvs||[]).forEach(function(c){if(c.atendido_por)vs[c.atendido_por]=1;});
+    h+='<div style="font-weight:700;margin-bottom:8px;">'+(f.id?'Editar':'Nueva')+' línea de WhatsApp</div>';
+    h+='<label style="font-size:12px;">Nombre (ej. "WhatsApp de Ana")</label><input id="wq-nom" class="srch" style="width:100%;max-width:none;margin-bottom:8px;" value="'+waEsc(f.nombre||'')+'">';
+    h+='<label style="font-size:12px;">Tienda</label><select id="wq-emp" class="srch" style="width:100%;max-width:none;margin-bottom:8px;">'+['La Roca','La Roca Motors','Su Mueble'].map(function(e){return '<option value="'+e+'"'+(f.empresa===e?' selected':'')+'>'+(e==='La Roca'?'La Roca Comercial':e)+'</option>';}).join('')+'</select>';
+    h+='<label style="font-size:12px;">Vendedor(a) dueño del número <span style="color:var(--t3);">(sus chats le quedan asignados; vacío = se reparten con la ruleta)</span></label><input id="wq-ven" class="srch" list="wq-vlist" style="width:100%;max-width:none;margin-bottom:12px;" value="'+waEsc(f.vendedor||'')+'"><datalist id="wq-vlist">'+Object.keys(vs).map(function(v){return '<option value="'+waEsc(v)+'">';}).join('')+'</datalist>';
+    h+='<div style="display:flex;gap:8px;"><button class="btn-p" style="width:auto;padding:9px 16px;" onclick="wqGuardar()">Guardar</button><button class="btn-out" onclick="_wq.form=null;wqRender()">Cancelar</button></div>';
+  }
+  else if(_wq.sel){
+    var l=(d.lineas||[]).find(function(x){return x.id===_wq.sel;})||{};
+    h+='<div style="font-weight:700;margin-bottom:8px;">'+waEsc(l.nombre||'')+'</div><div id="wq-qr" style="text-align:center;">'+wqQrHtml(l)+'</div>';
+    h+='<button class="btn-out" style="margin-top:12px;" onclick="clearInterval(_wq.timer);_wq.timer=null;_wq.sel=null;wqCargar()">← Volver</button>';
+  }
+  else{
+    var L=d.lineas||[];
+    if(!L.length)h+='<div class="empty-st" style="padding:14px;">'+(sup?'Todavía no hay números. Crea uno con ➕.':'No tienes un número de WhatsApp asignado. Pídele a un administrador que lo cree.')+'</div>';
+    L.forEach(function(l){
+      var badge=l.estado==='conectado'?'<span style="background:#dcfce7;color:#166534;padding:2px 8px;border-radius:9px;font-size:11px;">🟢 Conectado '+waEsc(l.numero||'')+'</span>'
+        :l.estado==='conectando'?'<span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:9px;font-size:11px;">⏳ Conectando</span>'
+        :'<span style="background:#fee2e2;color:#991b1b;padding:2px 8px;border-radius:9px;font-size:11px;">⚪ Sin vincular</span>';
+      h+='<div style="border:1px solid var(--bd,#e5e7eb);border-radius:10px;padding:10px;margin-bottom:8px;">'
+        +'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;"><div><b>'+waEsc(l.nombre)+'</b> '+badge+'<div style="font-size:11.5px;color:var(--t3);">'+(l.empresa==='La Roca'?'La Roca Comercial':waEsc(l.empresa||''))+(l.vendedor?' · '+waEsc(l.vendedor):' · ruleta')+'</div>'+(l.error?'<div style="font-size:11.5px;color:#b91c1c;">'+waEsc(l.error)+'</div>':'')+'</div>'
+        +'<div style="display:flex;gap:6px;">'+(l.estado!=='conectado'?'<button class="btn-p" style="width:auto;padding:7px 12px;background:#16a34a;" onclick="wqVincular(\''+l.id+'\')">📷 Mostrar QR</button>':'')
+        +(sup?'<button class="btn-s" onclick="_wq.form='+waEsc(JSON.stringify({id:l.id,nombre:l.nombre,empresa:l.empresa,vendedor:l.vendedor||''}))+';wqRender()">✏️</button>':'')
+        +(sup&&l.estado==='conectado'?'<button class="btn-s" title="Desvincular del CRM" onclick="wqDesvincular(\''+l.id+'\')">⛔</button>':'')+'</div></div></div>';
+    });
+    if(sup)h+='<button class="btn-p" style="width:auto;padding:9px 16px;margin-top:6px;" onclick="_wq.form={empresa:\'La Roca\'};wqRender()">➕ Agregar número</button>';
+  }
+  ov.innerHTML=h+'</div>';
+}
+function wqQrHtml(l){
+  if(l.estado==='conectado')return '<div style="font-size:15px;color:#166534;font-weight:800;padding:20px;">✅ ¡Conectado! '+waEsc(l.numero||'')+'<div style="font-size:12.5px;font-weight:400;color:var(--t2);margin-top:6px;">Los chats de los últimos días se están cargando en Redes. Los nuevos entran solos.</div></div>';
+  if(l.estado==='qr'&&l.qr)return '<img src="'+l.qr+'" style="width:260px;height:260px;image-rendering:pixelated;border:1px solid #e5e7eb;border-radius:8px;">'
+    +'<div style="font-size:12.5px;text-align:left;line-height:1.6;margin-top:8px;"><b>En el celular de este número:</b><br>1. Abre WhatsApp (o WhatsApp Business).<br>2. Toca <b>⋮</b> (Android) o <b>Configuración</b> (iPhone) → <b>Dispositivos vinculados</b>.<br>3. Toca <b>Vincular un dispositivo</b> y apunta la cámara a este código.</div>';
+  if(l.error)return '<div style="color:#b91c1c;padding:14px;">'+waEsc(l.error)+'</div><button class="btn-p" style="width:auto;padding:8px 14px;background:#16a34a;" onclick="wqVincular(\''+l.id+'\')">📷 Mostrar QR otra vez</button>';
+  return '<div style="padding:20px;">⏳ Generando el código...</div>';
+}
+function wqVincular(id){
+  _wq.sel=id;wqRender();
+  fetch(WA_URL+'/api/wa-web/vincular',{method:'POST',headers:waH(),body:JSON.stringify({id:id})}).then(function(r){return r.json();}).then(function(j){
+    if(j.error){toast(j.error,'err');return;}
+    clearInterval(_wq.timer);
+    _wq.timer=setInterval(function(){
+      if(!document.getElementById('wq-qr')){clearInterval(_wq.timer);_wq.timer=null;return;}
+      fetch(WA_URL+'/api/wa-web/estado/'+encodeURIComponent(id),{headers:waH()}).then(function(r){return r.json();}).then(function(e){
+        var l=((_wq.d||{}).lineas||[]).find(function(x){return x.id===id;});if(l)Object.assign(l,e);
+        var box=document.getElementById('wq-qr');if(box)box.innerHTML=wqQrHtml(Object.assign({id:id},l||{},e));
+        if(e.estado==='conectado'){clearInterval(_wq.timer);_wq.timer=null;toast('WhatsApp conectado','ok');setTimeout(function(){if(typeof waLoadConvs==='function')waLoadConvs();},8000);}
+        if(e.estado==='desconectado'){clearInterval(_wq.timer);_wq.timer=null;}
+      }).catch(function(){});
+    },2500);
+  }).catch(function(e){toast(e.message,'err');});
+}
+function wqGuardar(){
+  var b={id:_wq.form.id,nombre:document.getElementById('wq-nom').value,empresa:document.getElementById('wq-emp').value,vendedor:document.getElementById('wq-ven').value.trim()};
+  fetch(WA_URL+'/api/wa-web/lineas',{method:'POST',headers:waH(),body:JSON.stringify(b)}).then(function(r){return r.json();}).then(function(j){
+    if(j.error){toast(j.error,'err');return;}_wq.form=null;toast('Guardado','ok');wqCargar();
+  }).catch(function(e){toast(e.message,'err');});
+}
+function wqDesvincular(id){
+  var bt=event&&event.target;if(bt&&!bt.dataset.ok){bt.dataset.ok=1;bt.textContent='¿Seguro? toca otra vez';return;}
+  fetch(WA_URL+'/api/wa-web/desvincular',{method:'POST',headers:waH(),body:JSON.stringify({id:id})}).then(function(r){return r.json();}).then(function(){toast('Desvinculado del CRM','ok');wqCargar();});
 }
 // ── 📋 Plantillas de WhatsApp: mensajes aprobados por Meta (promociones y para escribir después de 24 h) ──
 var _wpl={d:null,tel:'',form:false,enviar:null,cargando:false};
