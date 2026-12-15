@@ -807,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261214-2';
+var APP_VERSION='20261215-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -4918,7 +4918,8 @@ function quickComentario(cartId,nombre){
     +'<button class="modal-x" onclick="qcomCerrar()">×</button>'
     +'<div style="padding:14px 46px 10px 20px;border-bottom:1px solid var(--border);flex-shrink:0">'
     +'<div style="font-size:15px;font-weight:700">💬 '+ibEsc(nombre)+'</div>'
-    +'<div class="cart-meta" style="margin-top:2px">Cuota: L '+fmt(c.cuota||0)+' · Saldo: L '+fmt(c.saldo||0)+'</div>'
+    +'<div class="cart-meta" style="margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">Cuota: L '+fmt(c.cuota||0)+' · Saldo: L '+fmt(c.saldo||0)+qcomMoraTxt(c,cartId)
+    +'<span id="qcom-refi" onclick="qcomRefiToggle(\''+cartId+'\',\''+esc(nombre)+'\')" title="Marcar que este cliente debe refinanciarse" style="cursor:pointer;font-size:9.5px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px dashed var(--border2);color:var(--text3);background:transparent">🔄 Refinanciar</span></div>'
     +'</div>'
     +'<div id="qcom-hist" style="flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:5px"><div class="cart-meta" style="text-align:center">Cargando historial...</div></div>'
     +'<div id="qcom-menc-row" style="padding:0 12px;display:flex;flex-wrap:wrap;gap:5px;flex-shrink:0"></div>'
@@ -4941,6 +4942,36 @@ function quickComentario(cartId,nombre){
   },60);
   quickComentarioHist(cartId,nombre,true);
   qcomStartPoll(cartId,nombre);   // mientras el chat esté abierto, llegan los mensajes del equipo solos
+}
+
+// ── Marca "debe refinanciar" en el chat (se guarda como evento en historial_clientes:
+// tipo 'refinanciar' = marcado, 'refinanciar_quitar' = desmarcado; manda el último) ──
+var _QC_REFI=false;
+function qcomMoraTxt(c,cartId){
+  try{var m=calcMoraCliente(c,cartId);var d=m&&m.diferencia||0;
+    return d>0?' · <span style="color:var(--red);font-weight:600">Mora: L '+fmt(d)+'</span>':' · <span style="color:var(--green)">Sin mora</span>';
+  }catch(e){return '';}
+}
+function qcomRefiPintar(on){
+  _QC_REFI=!!on;
+  var b=document.getElementById('qcom-refi');if(!b)return;
+  b.textContent=on?'🔄 Debe refinanciar ✓':'🔄 Refinanciar';
+  b.style.background=on?'var(--amber)':'transparent';
+  b.style.color=on?'#fff':'var(--text3)';
+  b.style.border=on?'1px solid var(--amber)':'1px dashed var(--border2)';
+}
+async function qcomRefiToggle(cartId,nombre){
+  if(!supa){setConn(false,'Sin conexión');return;}
+  var on=!_QC_REFI;
+  qcomRefiPintar(on);
+  var entry={cartera_id:cartId,cliente_nombre:nombre,tipo:on?'refinanciar':'refinanciar_quitar',
+    nota:on?'Cliente debe REFINANCIAR':'Se quitó la marca de refinanciamiento',
+    monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,
+    gestor:nombreComentarista(),created_at:new Date().toISOString()};
+  try{await dbSaveHist(entry);}catch(e){console.error('refinanciar:',e);qcomRefiPintar(!on);return;}
+  setConn(true,on?'🔄 Marcado: debe refinanciar':'Marca de refinanciamiento quitada');
+  setTimeout(function(){setConn(true,'Conectado');},2000);
+  quickComentarioHist(cartId,nombre,true);
 }
 
 // ── Etiquetar a alguien del equipo en un comentario (varias personas a la vez) ──
@@ -5023,8 +5054,8 @@ function qcomCerrar(){
   if(wasCart&&_IB.cart===wasCart){var f=document.getElementById('ib-feed');if(f&&f.parentElement)buildInbox(wasCart,f.parentElement);}
 }
 
-var _QC_ICON={promesa:'📅',posponer:'⏭',pago:'✅',abono:'💰',visita_agenda:'🗓',visita_realizada:'🚗',no_contesta:'📵',no_contesta_old:'📵',nota:'',promesa_cumplida:'🤝',promesa_incumplida:'🚨',arreglo_pago:'🤝',cero_prima:'🆕',extension_plazo:'📅',solicitud_mora:'⚠️'};
-var _QC_COL={promesa:'var(--purple)',posponer:'var(--purple)',pago:'var(--green)',abono:'var(--orange)',visita_agenda:'var(--amber)',visita_realizada:'var(--green)',no_contesta:'var(--red)',no_contesta_old:'var(--red)',nota:'var(--blue)',promesa_cumplida:'var(--green)',promesa_incumplida:'var(--red)',arreglo_pago:'var(--green)',cero_prima:'var(--purple)',extension_plazo:'var(--blue)',solicitud_mora:'var(--purple)'};
+var _QC_ICON={promesa:'📅',posponer:'⏭',pago:'✅',abono:'💰',visita_agenda:'🗓',visita_realizada:'🚗',no_contesta:'📵',no_contesta_old:'📵',nota:'',promesa_cumplida:'🤝',promesa_incumplida:'🚨',arreglo_pago:'🤝',cero_prima:'🆕',extension_plazo:'📅',solicitud_mora:'⚠️',refinanciar:'🔄',refinanciar_quitar:'↩️'};
+var _QC_COL={promesa:'var(--purple)',posponer:'var(--purple)',pago:'var(--green)',abono:'var(--orange)',visita_agenda:'var(--amber)',visita_realizada:'var(--green)',no_contesta:'var(--red)',no_contesta_old:'var(--red)',nota:'var(--blue)',promesa_cumplida:'var(--green)',promesa_incumplida:'var(--red)',arreglo_pago:'var(--green)',cero_prima:'var(--purple)',extension_plazo:'var(--blue)',solicitud_mora:'var(--purple)',refinanciar:'var(--amber)',refinanciar_quitar:'var(--text3)'};
 
 async function quickComentarioHist(cartId,nombre,forceScroll){
   var el=document.getElementById('qcom-hist');if(!el)return;
@@ -5036,6 +5067,8 @@ async function quickComentarioHist(cartId,nombre,forceScroll){
     if(r.error)throw r.error;
     // Se piden los 300 MAS RECIENTES (desc) y se invierten: con asc+limit se cortaban los ultimos (caso Ixsa Soto, 102 comentarios)
     var rows=(r.data||[]).reverse();
+    var _ultRefi=rows.filter(function(h){return h.tipo==='refinanciar'||h.tipo==='refinanciar_quitar';}).pop();
+    qcomRefiPintar(!!(_ultRefi&&_ultRefi.tipo==='refinanciar'));
     if(!rows.length){el.innerHTML='<div class="empty">Sin comentarios aún — escribe el primero abajo.</div>';return;}
     function puedeBorrar(h){return !!USER&&(h.gestor===nombreComentaristaActual()||USER.rol==='gerente'||USER.rol==='admin');}
     var html='',lastDay='';
