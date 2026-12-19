@@ -4084,6 +4084,7 @@ function vWhatsApp(){
   '<div style="display:flex;gap:8px;">'+
   '<button class="btn-s" id="wa-btn-resumen" style="font-size:12px;padding:8px 14px;display:none;" onclick="waResumenVend()">👥 Vendedores</button>'+
   '<button class="btn-s" id="wa-btn-difusion" style="font-size:12px;padding:8px 14px;display:none;" onclick="difAbrir()">📣 Difusión Messenger</button>'+
+  '<button class="btn-s" id="wa-btn-espera" style="font-size:12px;padding:8px 14px;display:none;" onclick="beAbrir()" title="Mensaje automático cuando nadie le contesta al cliente">⏳ Bot de espera</button>'+
   '<button class="btn-s" id="wa-btn-conectar" style="font-size:12px;padding:8px 14px;display:none;" onclick="waConectarAbrir()">🔗 Conectar WhatsApp</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;background:#dcfce7;" onclick="wqAbrir()" title="Vincular un número de WhatsApp al CRM escaneando un código QR">📱 WhatsApp por QR</button>'+
   '<button class="btn-s" style="font-size:12px;padding:8px 14px;" onclick="waPlAbrir()" title="Mensajes aprobados por WhatsApp: promociones y para escribir a clientes después de 24 horas">📋 Plantillas WhatsApp</button>'+
@@ -4232,7 +4233,7 @@ function waEsSup(){if(_waYo)return !!_waYo.supervisor;return !!(CU&&(CU.role==='
 function waPuedeResponder(c){return !c.atendido_por||waEsSup()||waEsMio(c);}
 function waEsperaMin(c){if(!c.ultimo_entrante_at)return null;var e=new Date(c.ultimo_entrante_at).getTime();var s=c.ultimo_saliente_at?new Date(c.ultimo_saliente_at).getTime():0;if(s>=e)return null;return Math.max(0,Math.floor((Date.now()-e)/60000));}
 function waFmtMin(m){return m<60?m+' min':(m<1440?Math.floor(m/60)+' h':Math.floor(m/1440)+' d');}
-function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;if(!d.supervisor&&d.empresas&&d.empresas.length&&waVendFilt==='todos')waVendFilt='tienda';var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';var b3=document.getElementById('wa-btn-conectar');if(b3)b3.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
+function waCargarYo(){fetch(WA_URL+'/api/yo',{headers:waH()}).then(function(r){return r.json();}).then(function(d){if(d&&d.nombres){_waYo=d;if(!d.supervisor&&d.empresas&&d.empresas.length&&waVendFilt==='todos')waVendFilt='tienda';var b=document.getElementById('wa-btn-resumen');if(b)b.style.display=d.supervisor?'':'none';var b2=document.getElementById('wa-btn-difusion');if(b2)b2.style.display=d.supervisor?'':'none';var b3=document.getElementById('wa-btn-conectar');if(b3)b3.style.display=d.supervisor?'':'none';var b4=document.getElementById('wa-btn-espera');if(b4)b4.style.display=d.supervisor?'':'none';waRenderList();}}).catch(function(){});}
 function waReasignar(tel,sel){
   var v=sel.value;if(!v)return;
   fetch(WA_URL+'/api/conversacion/reasignar',{method:'POST',headers:waH(),body:JSON.stringify({telefono:tel,vendedor:v})})
@@ -4432,6 +4433,29 @@ function waConectarIniciar(){
     },{config_id:WA_FB_CONFIG,response_type:'code',override_default_response_type:true,
        extras:{setup:{},featureType:'whatsapp_business_app_onboarding',sessionInfoVersion:'3'}});
   });
+}
+// ── ⏳ Bot de espera: aviso automático si nadie contesta en N minutos ──
+function beAbrir(){
+  fetch(WA_URL+'/api/bot-espera',{headers:waH()}).then(function(r){return r.json();}).then(function(c){
+    var ov=document.getElementById('be-ov');if(ov)ov.remove();
+    ov=document.createElement('div');ov.id='be-ov';ov.style.cssText='position:fixed;inset:0;background:#0006;z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px;';
+    ov.onclick=function(e){if(e.target===ov)ov.remove();};
+    ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div style="font-size:17px;font-weight:800;">⏳ Bot de espera</div><button class="btn-s" onclick="document.getElementById(\'be-ov\').remove()">✕</button></div>'
+      +'<div style="font-size:12px;color:var(--t3);margin-bottom:12px;line-height:1.5;">Si un cliente escribe (Messenger o WhatsApp) y <b>nadie le contesta</b> en los minutos indicados, se le manda este mensaje <b>una sola vez</b>. El chat sigue marcado como “Sin contestar” para el vendedor. <b>{nombre}</b> = nombre del cliente, <b>{tienda}</b> = tienda.</div>'
+      +'<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:10px;"><input type="checkbox" id="be-act"'+(c.activo?' checked':'')+'> Encendido</label>'
+      +'<label style="font-size:12px;">Minutos de espera (en horario)</label><input id="be-min" type="number" min="1" max="60" class="srch" style="width:90px;max-width:none;margin-bottom:10px;" value="'+(c.minutos||3)+'">'
+      +'<label style="font-size:12px;display:block;">Mensaje en horario</label><textarea id="be-txt" class="srch" style="width:100%;max-width:none;height:90px;margin-bottom:10px;">'+waEsc(c.texto||'')+'</textarea>'
+      +'<label style="font-size:12px;display:block;">Mensaje fuera de horario (se manda al minuto)</label><textarea id="be-txt2" class="srch" style="width:100%;max-width:none;height:90px;margin-bottom:12px;">'+waEsc(c.texto_fuera_horario||'')+'</textarea>'
+      +'<button class="btn-p" style="width:auto;padding:9px 18px;" onclick="beGuardar()">Guardar</button></div>';
+    document.body.appendChild(ov);
+  }).catch(function(e){toast(e.message,'err');});
+}
+function beGuardar(){
+  var b={activo:document.getElementById('be-act').checked,minutos:document.getElementById('be-min').value,texto:document.getElementById('be-txt').value,texto_fuera_horario:document.getElementById('be-txt2').value};
+  fetch(WA_URL+'/api/bot-espera',{method:'PUT',headers:waH(),body:JSON.stringify(b)}).then(function(r){return r.json();}).then(function(j){
+    if(j.error){toast(j.error,'err');return;}toast(j.config.activo?'Bot de espera encendido':'Guardado (apagado)','ok');document.getElementById('be-ov').remove();
+  }).catch(function(e){toast(e.message,'err');});
 }
 // ── 📱 WhatsApp por QR: vincular un número como "dispositivo" (igual que WhatsApp Web). El celular sigue igual. ──
 var _wq={d:null,sel:null,timer:null,form:null};
