@@ -4442,7 +4442,7 @@ function beAbrir(){
     ov.onclick=function(e){if(e.target===ov)ov.remove();};
     ov.innerHTML='<div style="background:#fff;border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:18px;">'
       +'<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><div style="font-size:17px;font-weight:800;">⏳ Bot de espera</div><button class="btn-s" onclick="document.getElementById(\'be-ov\').remove()">✕</button></div>'
-      +'<div style="font-size:12px;color:var(--t3);margin-bottom:12px;line-height:1.5;">Si un cliente escribe (Messenger o WhatsApp) y <b>nadie le contesta</b> en los minutos indicados, se le manda este mensaje <b>una sola vez</b>. El chat sigue marcado como “Sin contestar” para el vendedor. <b>{nombre}</b> = nombre del cliente, <b>{tienda}</b> = tienda.</div>'
+      +'<div style="font-size:12px;color:var(--t3);margin-bottom:12px;line-height:1.5;">Si un cliente escribe (Messenger o WhatsApp) y <b>nadie le contesta</b> en los minutos indicados, se le manda este mensaje <b>una sola vez</b>. El chat sigue marcado como “Sin contestar” para el vendedor. <b>{nombre}</b> = nombre del cliente, <b>{tienda}</b> = tienda, <b>{horario}</b> = horario de esa tienda. Fuera de horario: La Roca y Su Mueble 8–5, Motors 7–4.</div>'
       +'<label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:10px;"><input type="checkbox" id="be-act"'+(c.activo?' checked':'')+'> Encendido</label>'
       +'<label style="font-size:12px;">Minutos de espera (en horario)</label><input id="be-min" type="number" min="1" max="60" class="srch" style="width:90px;max-width:none;margin-bottom:10px;" value="'+(c.minutos||3)+'">'
       +'<label style="font-size:12px;display:block;">Mensaje en horario</label><textarea id="be-txt" class="srch" style="width:100%;max-width:none;height:90px;margin-bottom:10px;">'+waEsc(c.texto||'')+'</textarea>'
@@ -4459,13 +4459,15 @@ function beCampos(r){
     +f('be-r-uni','Precio / “¿tienen…?” — pedir la unidad ({unidad} = moto, mueble, televisor… según la pregunta)',r.unidad)
     +f('be-r-unim','Si ya dijo el modelo ({esa_unidad} = esa moto, ese televisor…)',r.unidad_con_modelo||'¡Con gusto te damos la información de {esa_unidad}!')
     +f('be-r-pago','Forma de pago (no se manda si el cliente ya dijo contado o crédito)',r.pago)
-    +f('be-r-hor','“¿A qué hora abren?”',r.horario)
+    +f('be-r-h1','Horario — La Roca Comercial',(r.horario||{})['La Roca'])
+    +f('be-r-h2','Horario — La Roca Motors',(r.horario||{})['La Roca Motors'])
+    +f('be-r-h3','Horario — Su Mueble',(r.horario||{})['Su Mueble'])
     +f('be-r-u1','“¿Dónde están?” — La Roca Comercial',u['La Roca'])
     +f('be-r-u2','“¿Dónde están?” — La Roca Motors',u['La Roca Motors'])
     +f('be-r-u3','“¿Dónde están?” — Su Mueble',u['Su Mueble']);
 }
 function beRespuestas(){var g=function(i){return document.getElementById(i).value.trim();};
-  return {unidad:g('be-r-uni'),unidad_con_modelo:g('be-r-unim'),pago:g('be-r-pago'),horario:g('be-r-hor'),ubicacion:{'La Roca':g('be-r-u1'),'La Roca Motors':g('be-r-u2'),'Su Mueble':g('be-r-u3')}};}
+  return {unidad:g('be-r-uni'),unidad_con_modelo:g('be-r-unim'),pago:g('be-r-pago'),horario:{'La Roca':g('be-r-h1'),'La Roca Motors':g('be-r-h2'),'Su Mueble':g('be-r-h3')},ubicacion:{'La Roca':g('be-r-u1'),'La Roca Motors':g('be-r-u2'),'Su Mueble':g('be-r-u3')}};}
 function beProbar(){
   var box=document.getElementById('be-pr');box.textContent='...';
   fetch(WA_URL+'/api/bot-espera/probar',{method:'POST',headers:waH(),body:JSON.stringify({mensaje:document.getElementById('be-pm').value,empresa:document.getElementById('be-pe').value,config:{texto:document.getElementById('be-txt').value,respuestas:beRespuestas()}})})
