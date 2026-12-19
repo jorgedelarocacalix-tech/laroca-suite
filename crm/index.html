@@ -4447,12 +4447,32 @@ function beAbrir(){
       +'<label style="font-size:12px;">Minutos de espera (en horario)</label><input id="be-min" type="number" min="1" max="60" class="srch" style="width:90px;max-width:none;margin-bottom:10px;" value="'+(c.minutos||3)+'">'
       +'<label style="font-size:12px;display:block;">Mensaje en horario</label><textarea id="be-txt" class="srch" style="width:100%;max-width:none;height:90px;margin-bottom:10px;">'+waEsc(c.texto||'')+'</textarea>'
       +'<label style="font-size:12px;display:block;">Mensaje fuera de horario (se manda al minuto)</label><textarea id="be-txt2" class="srch" style="width:100%;max-width:none;height:90px;margin-bottom:12px;">'+waEsc(c.texto_fuera_horario||'')+'</textarea>'
+      +beCampos(c.respuestas||{})
+      +'<div style="background:#f8fafc;border-radius:10px;padding:10px;margin:12px 0;"><b style="font-size:13px;">🧪 Probar</b><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;"><input id="be-pm" class="srch" style="flex:1;min-width:180px;max-width:none;" placeholder="Escribe como cliente, ej: precio de la moto"><select id="be-pe" class="srch" style="max-width:none;width:auto;"><option>La Roca</option><option>La Roca Motors</option><option>Su Mueble</option></select><button class="btn-s" onclick="beProbar()">Probar</button></div><div id="be-pr" style="white-space:pre-wrap;font-size:13px;margin-top:8px;"></div></div>'
       +'<button class="btn-p" style="width:auto;padding:9px 18px;" onclick="beGuardar()">Guardar</button></div>';
     document.body.appendChild(ov);
   }).catch(function(e){toast(e.message,'err');});
 }
+function beCampos(r){
+  var u=r.ubicacion||{},f=function(id,lbl,v){return '<label style="font-size:12px;display:block;">'+lbl+'</label><textarea id="'+id+'" class="srch" style="width:100%;max-width:none;height:52px;margin-bottom:8px;">'+waEsc(v||'')+'</textarea>';};
+  return '<div style="font-weight:800;margin:6px 0 8px;">Respuestas según lo que pregunta el cliente</div>'
+    +f('be-r-uni','Precio / “¿tienen…?” — pedir la unidad ({unidad} = moto, mueble, televisor… según la pregunta)',r.unidad)
+    +f('be-r-unim','Si ya dijo el modelo ({esa_unidad} = esa moto, ese televisor…)',r.unidad_con_modelo||'¡Con gusto te damos la información de {esa_unidad}!')
+    +f('be-r-pago','Forma de pago (no se manda si el cliente ya dijo contado o crédito)',r.pago)
+    +f('be-r-hor','“¿A qué hora abren?”',r.horario)
+    +f('be-r-u1','“¿Dónde están?” — La Roca Comercial',u['La Roca'])
+    +f('be-r-u2','“¿Dónde están?” — La Roca Motors',u['La Roca Motors'])
+    +f('be-r-u3','“¿Dónde están?” — Su Mueble',u['Su Mueble']);
+}
+function beRespuestas(){var g=function(i){return document.getElementById(i).value.trim();};
+  return {unidad:g('be-r-uni'),unidad_con_modelo:g('be-r-unim'),pago:g('be-r-pago'),horario:g('be-r-hor'),ubicacion:{'La Roca':g('be-r-u1'),'La Roca Motors':g('be-r-u2'),'Su Mueble':g('be-r-u3')}};}
+function beProbar(){
+  var box=document.getElementById('be-pr');box.textContent='...';
+  fetch(WA_URL+'/api/bot-espera/probar',{method:'POST',headers:waH(),body:JSON.stringify({mensaje:document.getElementById('be-pm').value,empresa:document.getElementById('be-pe').value,config:{texto:document.getElementById('be-txt').value,respuestas:beRespuestas()}})})
+  .then(function(r){return r.json();}).then(function(j){box.textContent=j.respuesta||j.error||'';}).catch(function(e){box.textContent=e.message;});
+}
 function beGuardar(){
-  var b={activo:document.getElementById('be-act').checked,minutos:document.getElementById('be-min').value,texto:document.getElementById('be-txt').value,texto_fuera_horario:document.getElementById('be-txt2').value};
+  var b={respuestas:beRespuestas(),activo:document.getElementById('be-act').checked,minutos:document.getElementById('be-min').value,texto:document.getElementById('be-txt').value,texto_fuera_horario:document.getElementById('be-txt2').value};
   fetch(WA_URL+'/api/bot-espera',{method:'PUT',headers:waH(),body:JSON.stringify(b)}).then(function(r){return r.json();}).then(function(j){
     if(j.error){toast(j.error,'err');return;}toast(j.config.activo?'Bot de espera encendido':'Guardado (apagado)','ok');document.getElementById('be-ov').remove();
   }).catch(function(e){toast(e.message,'err');});
