@@ -795,19 +795,20 @@ function loginRRHH(pin){
   }).then(function(r){return r.ok?r.json():null;}).then(function(rrhh){
     if(!rrhh) return null;
     if(!rrhh.accesos_apps||!rrhh.accesos_apps.cobranza) return null;
-    if(RRHH_GERENTES[rrhh.codigo]) return {nombre:rrhh.nombre,rol:'gerente',carteras:[]};
+    var _arq=rrhh.accesos_apps.arqueos_rol||null;
+    if(RRHH_GERENTES[rrhh.codigo]) return {nombre:rrhh.nombre,rol:'gerente',carteras:[],arqueos_rol:_arq};
     var equipo=RRHH_EQUIPO[rrhh.codigo];
     // Codigo con acceso a cobranza pero todavia sin equipo asignado en el mapa fijo (pasa cada
     // vez que a alguien le cambia el codigo de RRHH, como con Ana o Erick): en vez de rechazarlo
     // con "PIN incorrecto", dar acceso a todas las carteras — igual que ya hacia ssoDesdeSuite()
     // para el mismo caso. Antes esto dejaba a gente entrar a la app via SSO pero sin poder
     // confirmar cambios con su propio PIN (resolverPin -> loginRRHH -> null).
-    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble)};
+    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble),arqueos_rol:_arq};
   }).catch(function(){return null;});
 }
 
 // ══ STATE ══
-var APP_VERSION='20261222-1';
+var APP_VERSION='20261222-2';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1397,12 +1398,15 @@ function esAprobadorMora(){
   var n=(USER.nombre||'').toLowerCase();
   return n.indexOf('jorge')===0||n.indexOf('milagro')===0;
 }
-// Refinanciamientos: aprobadores de mora + Ana Castro (v_ana, sub-administradora).
+// Refinanciamientos: aprobadores de mora + todas las cajeras (arqueos_rol 'cajera' en RRHH).
 function puedeRefinanciar(){
   if(esAprobadorMora())return true;
   if(!USER)return false;
-  if(USER.codigo==='v_ana')return true;
-  return (USER.nombre||'').toLowerCase().indexOf('ana castro')===0;
+  if(USER.arqueos_rol==='cajera')return true;
+  // Entrada por la Suite (SSO): el rol de Arqueos viene en la sesion de la Suite.
+  try{var ss=JSON.parse(sessionStorage.getItem('suite_sesion')||'null');
+    if(ss&&ss.accesos_apps&&ss.accesos_apps.arqueos_rol==='cajera')return true;}catch(e){}
+  return false;
 }
 function solicitarCorreccionMora(cartId,nombre){
   var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;});
@@ -6332,7 +6336,7 @@ async function mgDeleteOverride(cartId, nombre){
 // ── Registrar / editar refinanciamiento (Hoy -> Cierre). Solo Milagro, Jorge o admin. ──
 function refiAviso(msg){setConn(true,msg);setTimeout(function(){setConn(true,'Conectado');},3000);}
 function abrirRefinanciamiento(cartId,nombre){
-  if(!puedeRefinanciar()){refiAviso('Solo Milagro, Ana Castro o Jorge registran refinanciamientos. Márcalo en el chat con 🔄 Refinanciar.');return;}
+  if(!puedeRefinanciar()){refiAviso('Solo cajeras, Milagro o Jorge registran refinanciamientos. Márcalo en el chat con 🔄 Refinanciar.');return;}
   var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};
   var rf=refiDe(cartId,nombre)||{};
   var dp=c.dia_pago>0?c.dia_pago:HOY.getDate();
