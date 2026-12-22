@@ -807,7 +807,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261219-2';
+var APP_VERSION='20261222-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1396,6 +1396,13 @@ function esAprobadorMora(){
   // Respaldo por nombre, por si entra por otra via que no deje ninguno de los codigos de arriba.
   var n=(USER.nombre||'').toLowerCase();
   return n.indexOf('jorge')===0||n.indexOf('milagro')===0;
+}
+// Refinanciamientos: aprobadores de mora + Ana Castro (v_ana, sub-administradora).
+function puedeRefinanciar(){
+  if(esAprobadorMora())return true;
+  if(!USER)return false;
+  if(USER.codigo==='v_ana')return true;
+  return (USER.nombre||'').toLowerCase().indexOf('ana castro')===0;
 }
 function solicitarCorreccionMora(cartId,nombre){
   var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;});
@@ -4086,7 +4093,7 @@ function buildCierreHoy(cartId,rows){
     var rf=refiDe(cartId,r.nombre);
     var refiBtn=rf
       ?'<span class="add-p" onclick="abrirRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Refinanciado: '+rf.refi_cuotas+' cuotas de L '+fmt(rf.refi_cuota)+' desde '+rf.refi_fecha+(rf.refi_por?' · '+ibEsc(rf.refi_por):'')+'" style="background:var(--amberbg);color:var(--amber)">🔄 Refinanciado · '+rf.refi_cuotas+'×L '+fmt(rf.refi_cuota)+'</span>'
-      :(esAprobadorMora()?'<span class="add-p" onclick="abrirRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Registrar refinanciamiento (nuevo plazo)" style="background:transparent;color:var(--amber);border:1px dashed var(--amber)">🔄</span>':'');
+      :(puedeRefinanciar()?'<span class="add-p" onclick="abrirRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Registrar refinanciamiento (nuevo plazo)" style="background:transparent;color:var(--amber);border:1px dashed var(--amber)">🔄</span>':'');
     var moraBtn=rf?refiBtn:(x.solPend
       ?'<span style="color:var(--purple);font-size:10px;font-weight:600">⏳ pendiente aprobación</span>'
       :(p&&p.mora_anulada
@@ -6325,7 +6332,7 @@ async function mgDeleteOverride(cartId, nombre){
 // ── Registrar / editar refinanciamiento (Hoy -> Cierre). Solo Milagro, Jorge o admin. ──
 function refiAviso(msg){setConn(true,msg);setTimeout(function(){setConn(true,'Conectado');},3000);}
 function abrirRefinanciamiento(cartId,nombre){
-  if(!esAprobadorMora()){refiAviso('Solo Milagro o Jorge registran refinanciamientos. Márcalo en el chat con 🔄 Refinanciar.');return;}
+  if(!puedeRefinanciar()){refiAviso('Solo Milagro, Ana Castro o Jorge registran refinanciamientos. Márcalo en el chat con 🔄 Refinanciar.');return;}
   var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};
   var rf=refiDe(cartId,nombre)||{};
   var dp=c.dia_pago>0?c.dia_pago:HOY.getDate();
