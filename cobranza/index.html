@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-6';
+var APP_VERSION='20261223-7';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1444,6 +1444,35 @@ function solicitarCorreccionMora(cartId,nombre){
   document.body.appendChild(div);
   setTimeout(function(){var f=document.getElementById('sm-motivo');if(f)f.focus();},60);
 }
+// Mes (AAAA-MM) en que se aprobó o se revisó por última vez una mora corregida.
+function _mesActualStr(){return HOY.getFullYear()+'-'+(HOY.getMonth()<9?'0':'')+(HOY.getMonth()+1);}
+function moraPorRevisar(p){
+  if(!p||!p.mora_anulada)return false;
+  var sm=p.mora_solicitud||{};
+  if(sm.pendiente)return false;
+  var mes=sm.revisado_mes||(sm.resuelto_at||'').slice(0,7);
+  return !mes||mes<_mesActualStr();
+}
+// Ajuste vigente de una mora corregida (las viejas no lo guardaban: se reconstruye igual que en calcMoraCliente).
+function _ajusteMoraVigente(p){
+  var sm=(p&&p.mora_solicitud)||{};
+  if(sm.ajuste!=null)return sm.ajuste;
+  var mv=p&&p.mora_valor!=null?parseFloat(p.mora_valor):0;
+  return (sm.aprobada&&sm.mora_al_pedir>0)?mv-sm.mora_al_pedir:null;
+}
+// El equipo revisa una mora corregida al cambiar de mes y confirma que el valor de hoy es el correcto.
+async function confirmarMoraMes(cartId,nombre,moraHoy){
+  var key=cartId+'::'+nombre;var ex=PROMESAS[key]||{};
+  var sm=Object.assign({},ex.mora_solicitud||{});
+  var quien=_nombreEfectivo((USER&&USER.nombre)||'—');
+  var aj=_ajusteMoraVigente(ex);if(aj!=null)sm.ajuste=aj;
+  sm.revisado_mes=_mesActualStr();sm.revisado_por=quien;sm.revisado_at=new Date().toISOString();
+  PROMESAS[key]=Object.assign({},ex,{mora_solicitud:sm});
+  await dbSaveProm(cartId,nombre);
+  await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'nota',nota:'🔁 Mora del mes revisada y confirmada: L '+fmt(moraHoy||0)+' ('+quien+')',monto:null,fecha_accion:HOY.toISOString().split('T')[0],gestor:quien,created_at:new Date().toISOString()});
+  setConn(true,'✓ Mora confirmada para este mes');setTimeout(function(){setConn(true,'Conectado');},2500);
+  if(CURRENT&&CARTERAS[CURRENT])refreshSoft(CURRENT);
+}
 async function _enviarSolicitudMora(cartId,nombre,moraActual){
   var motivo=((document.getElementById('sm-motivo')||{}).value||'').trim();
   var valorTxt=(document.getElementById('sm-valor')||{}).value;
@@ -1454,7 +1483,7 @@ async function _enviarSolicitudMora(cartId,nombre,moraActual){
   var key=cartId+'::'+nombre;
   var quien=_nombreEfectivo((USER&&USER.nombre)||'—');
   var ex=PROMESAS[key]||{};
-  PROMESAS[key]=Object.assign({},ex,{mora_solicitud:{pendiente:true,motivo:motivo,valor_propuesto:valorProp,mora_al_pedir:moraActual,solicitado_por:quien,solicitado_at:new Date().toISOString(),ajuste:(ex.mora_solicitud&&ex.mora_solicitud.ajuste!=null)?ex.mora_solicitud.ajuste:null}});
+  PROMESAS[key]=Object.assign({},ex,{mora_solicitud:{pendiente:true,motivo:motivo,valor_propuesto:valorProp,mora_al_pedir:moraActual,solicitado_por:quien,solicitado_at:new Date().toISOString(),ajuste:ex.mora_anulada?_ajusteMoraVigente(ex):((ex.mora_solicitud&&ex.mora_solicitud.ajuste!=null)?ex.mora_solicitud.ajuste:null)}});
   await dbSaveProm(cartId,nombre);
   await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'solicitud_mora',nota:'Solicitud de corrección de mora: '+motivo+' (actual: L '+fmt(moraActual)+' → propuesta: L '+fmt(valorProp)+')',monto:valorProp,fecha_accion:HOY.toISOString().split('T')[0],gestor:quien,created_at:new Date().toISOString()});
   var ov=document.getElementById('sol-mora-overlay');if(ov)ov.remove();
@@ -4138,7 +4167,12 @@ function buildCierreHoy(cartId,rows){
     var moraBtn=rf?refiBtn:(x.solPend
       ?'<span style="color:var(--purple);font-size:10px;font-weight:600">⏳ pendiente aprobación</span>'
       :(p&&p.mora_anulada
-        ?'<span style="color:var(--green);font-size:10px;font-weight:600">✅ mora corregida a L '+fmt(p.mora_valor||0)+'</span>'
+        ?(moraPorRevisar(p)
+          ?'<span style="color:var(--amber);font-size:10px;font-weight:700" title="La mora se corrigió en un mes anterior: revísenla y confírmenla para este mes">🔁 Revisar mora: L '+fmt(x.mora)+'</span> '
+            +'<span class="add-p" onclick="confirmarMoraMes(\''+cartId+'\',\''+esc(r.nombre)+'\','+x.mora+')" style="background:var(--greenbg);color:var(--green)">✓ Confirmar</span> '
+            +'<span class="add-p" onclick="solicitarCorreccionMora(\''+cartId+'\',\''+esc(r.nombre)+'\')" style="background:var(--purplebg);color:var(--purple)">⚠️ Corregir</span>'
+          :'<span style="color:var(--green);font-size:10px;font-weight:600" title="Mora corregida y revisada este mes. Sube con las cuotas nuevas y baja con los pagos.">✅ corregida · L '+fmt(x.mora)+'</span> '
+            +'<span class="add-p" onclick="solicitarCorreccionMora(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Volver a corregir la mora" style="background:var(--purplebg);color:var(--purple)">⚠️ Corregir</span>')
         :'<span class="add-p" onclick="solicitarCorreccionMora(\''+cartId+'\',\''+esc(r.nombre)+'\')" style="background:var(--purplebg);color:var(--purple)">⚠️ Corregir mora</span>'))+(rf?'':refiBtn);
     html+='<tr '+rowAlert+'>'
       +'<td class="mono">'+(i+1)+'</td>'
