@@ -796,19 +796,19 @@ function loginRRHH(pin){
     if(!rrhh) return null;
     if(!rrhh.accesos_apps||!rrhh.accesos_apps.cobranza) return null;
     var _arq=rrhh.accesos_apps.arqueos_rol||null;
-    if(RRHH_GERENTES[rrhh.codigo]) return {nombre:rrhh.nombre,rol:'gerente',carteras:[],arqueos_rol:_arq};
+    if(RRHH_GERENTES[rrhh.codigo]) return {nombre:rrhh.nombre,rol:'gerente',carteras:[],arqueos_rol:_arq,codigo:rrhh.codigo};
     var equipo=RRHH_EQUIPO[rrhh.codigo];
     // Codigo con acceso a cobranza pero todavia sin equipo asignado en el mapa fijo (pasa cada
     // vez que a alguien le cambia el codigo de RRHH, como con Ana o Erick): en vez de rechazarlo
     // con "PIN incorrecto", dar acceso a todas las carteras — igual que ya hacia ssoDesdeSuite()
     // para el mismo caso. Antes esto dejaba a gente entrar a la app via SSO pero sin poder
     // confirmar cambios con su propio PIN (resolverPin -> loginRRHH -> null).
-    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble),arqueos_rol:_arq};
+    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble),arqueos_rol:_arq,codigo:rrhh.codigo};
   }).catch(function(){return null;});
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-1';
+var APP_VERSION='20261223-3';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -3185,6 +3185,15 @@ function clientesParaGuardar(list){
     var o=Object.assign({},c,{cuota:c.cuota_erp});delete o.cuota_erp;return o;
   });
 }
+// Refinanciados siempre arriba en las listas (pedido de Jorge 23-dic: son de máxima importancia).
+function refiCmp(cartId,a,b){var ra=refiDe(cartId,a.nombre)?1:0,rb=refiDe(cartId,b.nombre)?1:0;return rb-ra;}
+// Quién puede autorizar con su clave la edición/quita de un refinanciamiento ya registrado.
+function esAutorizadorRefi(u){
+  if(!u)return false;
+  if(['v_mil','v_joh','v_jor','ADMIN','7777'].indexOf(u.codigo)>=0)return true;
+  var n=(u.nombre||'').toLowerCase();
+  return n.indexOf('milagro')===0||n.indexOf('isis')===0||n.indexOf('jorge')===0;
+}
 function cuotaEfectiva(c,cartId){var rf=refiDe(cartId,c.nombre);return rf?parseFloat(rf.refi_cuota):(c.cuota||0);}
 
 function calcMoraCliente(c, cartId){
@@ -3259,7 +3268,7 @@ function buildHoy(cartId,cl,G){
     if(c.tramo==='VENCIDO')return true;
     if(['60','90','120','150'].includes(c.tramo))return true;
     return false;
-  }).sort(function(a,b){return (a.dia_pago||31)-(b.dia_pago||31);});
+  }).sort(function(a,b){return refiCmp(cartId,a,b)||(a.dia_pago||31)-(b.dia_pago||31);});
   var promHoy=cl.filter(function(c){var p=PROMESAS[cartId+'::'+c.nombre];return p&&p.fecha===todStr&&p.estado==='promesa';});
   var promVenc=cl.filter(function(c){var p=PROMESAS[cartId+'::'+c.nombre];return p&&p.estado==='promesa'&&p.fecha&&p.fecha<todStr&&!pagoEsteMes(c.ultimo_pago);});
   var html='<div class="tbl-note">📅 '+HOY.toLocaleDateString('es-HN',{weekday:'long',day:'numeric',month:'long'})+' — <strong>'+(acum.length+paganHoy.length)+'</strong> pendientes'+(promHoy.length?' · <strong style="color:var(--purple)">'+promHoy.length+' prometieron hoy</strong>':'')+(promVenc.length?' · <strong style="color:var(--red)">'+promVenc.length+' promesas vencidas</strong>':'')+'</div>';
@@ -3372,6 +3381,7 @@ function buildRepTabla(cartId, pendientes, G){
 
   // Orden: dia_pago asc por default, luego tramo
   rows.sort(function(a,b){
+    var _rc=refiCmp(cartId,a,b);if(_rc)return _rc;
     if(REP_SORT.col==='saldo') return (b.saldo-a.saldo)*REP_SORT.dir;
     if(REP_SORT.col==='cuota') return (b.cuota-a.cuota)*REP_SORT.dir;
     if(REP_SORT.col==='nombre') return a.nombre.localeCompare(b.nombre)*REP_SORT.dir;
@@ -4047,6 +4057,7 @@ function buildCierreHoy(cartId,rows){
     // "Fecha más cercana" = la misma fecha que se muestra en la tabla (promesa vigente del mes,
     // si no la de la proyección del asesor). Orden ascendente: vencidas del mes arriba, luego hoy y próximas.
     withMora.sort(function(a,b){
+      var _rc=refiCmp(cartId,a.r,b.r);if(_rc)return _rc; // refinanciados siempre arriba
       if(a.solPend!==b.solPend)return a.solPend?-1:1; // solicitudes de mora pendientes siempre al tope
       if(a.sig!==b.sig)return a.sig?1:-1; // prometieron para el mes siguiente: al final
       // 2026-11-19 (Jorge): las fechas ya vencidas van PRIMERO (la más atrasada arriba) para darles
@@ -4058,7 +4069,7 @@ function buildCierreHoy(cartId,rows){
       return b.mora-a.mora||(b.r.saldo||0)-(a.r.saldo||0);
     });
   } else {
-    withMora.sort(function(a,b){if(a.solPend!==b.solPend)return a.solPend?-1:1;if(a.sig!==b.sig)return a.sig?1:-1;return b.mora-a.mora||(b.r.saldo||0)-(a.r.saldo||0);});
+    withMora.sort(function(a,b){var _rc=refiCmp(cartId,a.r,b.r);if(_rc)return _rc;if(a.solPend!==b.solPend)return a.solPend?-1:1;if(a.sig!==b.sig)return a.sig?1:-1;return b.mora-a.mora||(b.r.saldo||0)-(a.r.saldo||0);});
   }
   var totalCuota=rows.reduce(function(s,r){return s+cuotaEfectiva(r,cartId);},0);
   var totalMora=withMora.reduce(function(s,x){return s+x.mora;},0);
@@ -4076,6 +4087,7 @@ function buildCierreHoy(cartId,rows){
     +'<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">'
       +'<span style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-right:2px">ORDENAR:</span>'
       +sortBtn('mora','🔴 Mayor mora')+sortBtn('fecha','📅 Fecha más cercana')
+      +'<button onclick="listaRefinanciados(\''+cartId+'\')" style="margin-left:auto;padding:5px 14px;border-radius:20px;border:1px solid var(--amber);background:var(--amberbg);color:var(--amber);font-size:11px;font-weight:600;cursor:pointer">🔄 Refinanciados</button>'
     +'</div>'
     +'<div style="display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px"><button onclick="abrirAgregarCierre(\''+cartId+'\')" style="font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(91,33,182,.4);background:var(--purplebg);color:var(--purple);cursor:pointer;font-family:var(--mono);font-weight:600">➕ Agregar cliente</button><button onclick="exportCierreExcel()" style="font-size:11px;padding:4px 12px;border-radius:6px;border:1px solid rgba(26,122,60,.4);background:var(--greenbg);color:var(--green);cursor:pointer;font-family:var(--mono);font-weight:600">📗 Excel</button></div>'
     +'<input class="tbl-search" id="S'+uid+'" onkeyup="flt(\''+uid+'\',\'S'+uid+'\')" placeholder="Buscar...">'
@@ -4098,7 +4110,7 @@ function buildCierreHoy(cartId,rows){
     cellAlert+=burbujaPromesaActiva(p);
     var rf=refiDe(cartId,r.nombre);
     var refiBtn=rf
-      ?'<span class="add-p" onclick="abrirRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Refinanciado: '+rf.refi_cuotas+' cuotas de L '+fmt(rf.refi_cuota)+' desde '+rf.refi_fecha+(rf.refi_por?' · '+ibEsc(rf.refi_por):'')+'" style="background:var(--amberbg);color:var(--amber)">🔄 Refinanciado · '+rf.refi_cuotas+'×L '+fmt(rf.refi_cuota)+'</span>'
+      ?'<span class="add-p" onclick="verRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Ver refinanciamiento: '+rf.refi_cuotas+' cuotas de L '+fmt(rf.refi_cuota)+' desde '+rf.refi_fecha+(rf.refi_por?' · '+ibEsc(rf.refi_por):'')+'" style="background:var(--amberbg);color:var(--amber)">🔄 Refinanciado · '+rf.refi_cuotas+'×L '+fmt(rf.refi_cuota)+'</span>'
       :(puedeRefinanciar()?'<span class="add-p" onclick="abrirRefinanciamiento(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Registrar refinanciamiento (nuevo plazo)" style="background:transparent;color:var(--amber);border:1px dashed var(--amber)">🔄</span>':'');
     var moraBtn=rf?refiBtn:(x.solPend
       ?'<span style="color:var(--purple);font-size:10px;font-weight:600">⏳ pendiente aprobación</span>'
@@ -4128,7 +4140,7 @@ function buildCierreHoy(cartId,rows){
 
 function buildTbl(cartId,rows,cls,note){
   if(!rows.length)return '<div class="empty">Sin clientes en este tramo.</div>';
-  var sorted=[...rows].sort(function(a,b){return (b.saldo||0)-(a.saldo||0);});
+  var sorted=[...rows].sort(function(a,b){return refiCmp(cartId,a,b)||(b.saldo||0)-(a.saldo||0);});
   // Determinar tramo desde la primera fila
   var tramo=(sorted[0]&&sorted[0].tramo)||'';
   window._tramoExcelData={cartId:cartId,rows:sorted,tramo:tramo};
@@ -4200,7 +4212,7 @@ function buildPagaron(cartId,rows,clTodos){
     var names=new Set(rows.map(function(r){return r.nombre;}));
     lista=[...rows,...cancelados.filter(function(c){return !names.has(c.nombre);})];
   }
-  lista.sort(function(a,b){return (a.nombre||'').localeCompare(b.nombre||'');});
+  lista.sort(function(a,b){return refiCmp(cartId,a,b)||(a.nombre||'').localeCompare(b.nombre||'');});
 
   // ── Barra de filtros ──
   function fBtn(id,lbl,n){
@@ -4257,7 +4269,7 @@ function buildSinPagoInt(cartId,cl){
     if(p.adelantado===true) return false;
     return !pagoMesAnterior(c.ultimo_pago)&&!pagoEsteMes(c.ultimo_pago);
   });
-  lista=[...lista].sort(function(a,b){return (b.saldo||0)-(a.saldo||0);});
+  lista=[...lista].sort(function(a,b){return refiCmp(cartId,a,b)||(b.saldo||0)-(a.saldo||0);});
 
   var mesAnt=new Date(HOY.getFullYear(),HOY.getMonth()-1,1);
   var nomMesAnt=mesAnt.toLocaleDateString('es-HN',{month:'long',year:'numeric'}).toUpperCase();
@@ -4983,6 +4995,7 @@ function quickComentario(cartId,nombre){
     +'<div style="padding:14px 46px 10px 20px;border-bottom:1px solid var(--border);flex-shrink:0">'
     +'<div style="font-size:15px;font-weight:700">💬 '+ibEsc(nombre)+'</div>'
     +'<div class="cart-meta" style="margin-top:2px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">Cuota: L '+fmt(c.cuota||0)+' · Saldo: L '+fmt(c.saldo||0)+qcomMoraTxt(c,cartId)
+    +(refiDe(cartId,nombre)?'<span onclick="verRefinanciamiento(\''+cartId+'\',\''+esc(nombre)+'\')" title="Ver el refinanciamiento de este cliente" style="cursor:pointer;font-size:9.5px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--amberbg);color:var(--amber);border:1px solid var(--amber)">📄 Ver refinanciamiento</span>':'')
     +'<span id="qcom-refi" onclick="qcomRefiToggle(\''+cartId+'\',\''+esc(nombre)+'\')" title="Marcar que este cliente debe refinanciarse" style="cursor:pointer;font-size:9.5px;font-weight:600;padding:1px 7px;border-radius:9px;border:1px dashed var(--border2);color:var(--text3);background:transparent">🔄 Refinanciar</span></div>'
     +'</div>'
     +'<div id="qcom-hist" style="flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:5px"><div class="cart-meta" style="text-align:center">Cargando historial...</div></div>'
@@ -6351,18 +6364,31 @@ function abrirRefinanciamiento(cartId,nombre){
   var inp=function(id,lbl,val,type,ayuda){return '<div class="form-row"><label class="form-lbl">'+lbl+'</label><input type="'+(type||'number')+'" class="form-inp" id="'+id+'" value="'+(val==null?'':val)+'">'+(ayuda?'<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin-top:3px">'+ayuda+'</div>':'')+'</div>';};
   div.innerHTML='<div class="modal-card" style="max-width:420px">'
     +'<button class="modal-x" onclick="document.getElementById(\'refi-overlay\').remove()">×</button>'
-    +'<div class="modal-title">🔄 Refinanciamiento</div>'
+    +'<div class="modal-title">'+(rf.refi_fecha?'✏️ Solicitar edición de refinanciamiento':'🔄 Refinanciamiento')+'</div>'
     +'<div class="modal-sub" style="margin-bottom:12px">'+ibEsc(nombre)+'</div>'
     +'<div style="background:var(--amberbg);border-radius:5px;padding:9px 12px;font-size:11.5px;color:var(--amber);margin-bottom:14px">La mora vieja deja de contar. Desde la 1ª cuota nueva, la mora se mide solo contra el plan nuevo.'+(m&&m.diferencia>0?' Mora antes del refinanciamiento (ERP): L '+fmt(m.diferencia)+'.':'')+'</div>'
     +inp('refi-saldo','Saldo refinanciado (L)',rf.refi_saldo!=null?rf.refi_saldo:(c.saldo||0),'number','Saldo actual en el ERP: L '+fmt(c.saldo||0))
     +inp('refi-cuota','Nueva cuota (L)',rf.refi_cuota||'','number','Cuota del ERP: L '+fmt(cErp.cuota||0))
     +inp('refi-n','Número de cuotas (nuevo plazo)',rf.refi_cuotas||'','number')
     +inp('refi-fecha','Fecha de la 1ª cuota nueva',defF,'date')
+    +(rf.refi_fecha?'<div class="form-row" style="background:var(--redbg,#fde8e8);border-radius:5px;padding:9px 12px;margin-top:6px"><label class="form-lbl">🔒 Clave de Milagro, Isis o Jorge para autorizar el cambio</label><input type="password" inputmode="numeric" autocomplete="off" class="form-inp" id="refi-pin"><div id="refi-pin-err" style="font-size:11px;color:var(--red);margin-top:3px"></div></div>':'')
     +'<div style="display:flex;gap:8px;margin-top:14px">'
     +'<button class="btn btn-g" style="flex:1" onclick="guardarRefinanciamiento(\''+cartId+'\',\''+esc(nombre)+'\')">Guardar</button>'
     +(rf.refi_fecha?'<button class="btn btn-red" onclick="quitarRefinanciamiento(\''+cartId+'\',\''+esc(nombre)+'\')">Quitar</button>':'')
     +'</div></div>';
   document.body.appendChild(div);
+}
+// Si el cliente ya tiene refinanciamiento, cambiarlo o quitarlo requiere la clave de Milagro, Isis o Jorge.
+// Devuelve el nombre de quien autorizó, null si no hace falta, o false si la clave no sirve.
+async function refiAutorizar(cartId,nombre){
+  if(!refiDe(cartId,nombre))return null;
+  var pin=((document.getElementById('refi-pin')||{}).value||'').trim();
+  var err=document.getElementById('refi-pin-err');
+  if(!pin){if(err)err.textContent='Ingrese la clave de Milagro, Isis o Jorge';return false;}
+  var q=await resolverPin(pin);
+  if(!q){if(err)err.textContent='Clave incorrecta';return false;}
+  if(!esAutorizadorRefi(q)){if(err)err.textContent='Solo Milagro, Isis o Jorge pueden autorizar este cambio';return false;}
+  return _nombreEfectivo(q.nombre);
 }
 async function guardarRefinanciamiento(cartId,nombre){
   var v=function(id){return (document.getElementById(id)||{}).value;};
@@ -6370,13 +6396,15 @@ async function guardarRefinanciamiento(cartId,nombre){
   if(!(cuota>0)||!(n>0)||!f){refiAviso('Falta la nueva cuota, el número de cuotas o la fecha');return;}
   if(!(saldo>0))saldo=cuota*n;
   if(!supa){refiAviso('Sin conexión');return;}
+  var antes=refiDe(cartId,nombre);antes=antes?Object.assign({},antes):null;
+  var aut=await refiAutorizar(cartId,nombre);if(aut===false)return;
   var quien=nombreComentarista();
   var r=await supa.from('mora_overrides').upsert({cartera_id:cartId,cliente_nombre:nombre,refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien,updated_at:new Date().toISOString()},{onConflict:'cartera_id,cliente_nombre'});
   if(r.error){refiAviso('Error: '+r.error.message);return;}
   var key=cartId+'::'+nombre;
   MG_OVERRIDES[key]=Object.assign({},MG_OVERRIDES[key],{refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien});
   // Registra el evento y quita la marca "debe refinanciar" del chat (el último evento manda)
-  await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'refinanciar_quitar',nota:'🔄 Refinanciado: saldo L '+fmt(saldo)+' en '+n+' cuotas de L '+fmt(cuota)+', 1ª cuota '+f,monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:quien,created_at:new Date().toISOString()});
+  await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'refinanciar_quitar',nota:(antes?'✏️ Refinanciamiento modificado (autorizó '+aut+'): antes '+antes.refi_cuotas+' cuotas de L '+fmt(antes.refi_cuota)+' desde '+antes.refi_fecha+' → ahora saldo L '+fmt(saldo)+' en '+n+' cuotas de L '+fmt(cuota)+', 1ª cuota '+f:'🔄 Refinanciado: saldo L '+fmt(saldo)+' en '+n+' cuotas de L '+fmt(cuota)+', 1ª cuota '+f),monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:quien,created_at:new Date().toISOString()});
   var ov=document.getElementById('refi-overlay');if(ov)ov.remove();
   refiAviso('🔄 Refinanciamiento guardado');
   aplicarRefiCuotas(cartId);
@@ -6384,15 +6412,92 @@ async function guardarRefinanciamiento(cartId,nombre){
 }
 async function quitarRefinanciamiento(cartId,nombre){
   if(!supa)return;
+  var aut=await refiAutorizar(cartId,nombre);if(aut===false)return;
   var r=await supa.from('mora_overrides').update({refi_fecha:null,refi_saldo:null,refi_cuota:null,refi_cuotas:null,refi_por:null}).eq('cartera_id',cartId).eq('cliente_nombre',nombre);
   if(r.error){refiAviso('Error: '+r.error.message);return;}
   var key=cartId+'::'+nombre;
   if(MG_OVERRIDES[key])['refi_fecha','refi_saldo','refi_cuota','refi_cuotas','refi_por'].forEach(function(k){MG_OVERRIDES[key][k]=null;});
-  await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'nota',nota:'↩️ Se quitó el refinanciamiento',monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:nombreComentarista(),created_at:new Date().toISOString()});
+  await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'nota',nota:'↩️ Se quitó el refinanciamiento'+(aut?' (autorizó '+aut+')':''),monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:nombreComentarista(),created_at:new Date().toISOString()});
   var ov=document.getElementById('refi-overlay');if(ov)ov.remove();
   refiAviso('Refinanciamiento quitado');
   aplicarRefiCuotas(cartId);
   if(CURRENT&&CARTERAS[CURRENT])refreshSoft(CURRENT);
+}
+
+// ── Ver refinanciamiento (solo lectura, todos los usuarios) ──
+function refiEstado(c,cartId,rf){
+  var f1=new Date(rf.refi_fecha+'T00:00:00'),n=parseInt(rf.refi_cuotas)||0,cuota=parseFloat(rf.refi_cuota)||0;
+  var m=calcMoraRefi(c,rf)||{esperado:0,diferencia:0,cuotasTrans:0};
+  var venc=m.cuotasTrans||0;
+  var prox=null;if(venc<n){prox=new Date(f1.getFullYear(),f1.getMonth()+venc,1);
+    var ult=new Date(prox.getFullYear(),prox.getMonth()+1,0).getDate();prox.setDate(Math.min(f1.getDate(),ult));}
+  var fin=new Date(f1.getFullYear(),f1.getMonth()+n-1,1);fin.setDate(Math.min(f1.getDate(),new Date(fin.getFullYear(),fin.getMonth()+1,0).getDate()));
+  return {venc:venc,n:n,cuota:cuota,esperado:m.esperado,mora:Math.max(0,m.diferencia),prox:prox,fin:fin};
+}
+function refiFmtF(d){if(!d)return '—';if(typeof d==='string')d=new Date(d+'T00:00:00');var M=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];return d.getDate()+' '+M[d.getMonth()]+' '+d.getFullYear();}
+async function verRefinanciamiento(cartId,nombre){
+  var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};
+  var rf=refiDe(cartId,nombre);
+  var old=document.getElementById('refi-ver');if(old)old.remove();
+  var div=document.createElement('div');div.id='refi-ver';div.className='overlay show';
+  var fila=function(l,v,col){return '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="color:var(--text3)">'+l+'</span><span style="font-family:var(--mono);font-weight:600'+(col?';color:'+col:'')+'">'+v+'</span></div>';};
+  var body;
+  if(rf){
+    var e=refiEstado(c,cartId,rf);
+    body='<div style="background:var(--amberbg);border-radius:5px;padding:9px 12px;font-size:12px;color:var(--amber);margin-bottom:10px;font-weight:600">'+e.n+' cuotas de L '+fmt(e.cuota)+' · 1ª cuota '+refiFmtF(rf.refi_fecha)+'</div>'
+      +fila('Saldo refinanciado','L '+fmt(rf.refi_saldo||e.n*e.cuota))
+      +fila('Cuota del ERP (antes)',c.cuota_erp!=null?'L '+fmt(c.cuota_erp):'—')
+      +fila('Última cuota',refiFmtF(e.fin))
+      +fila('Registrado por',rf.refi_por?ibEsc(rf.refi_por):'—')
+      +'<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin:12px 0 4px">CÓMO VA HOY</div>'
+      +fila('Cuotas vencidas',e.venc+' de '+e.n)
+      +fila('Próxima cuota',e.prox?refiFmtF(e.prox):'Plan terminado')
+      +fila('Debería deber hoy','L '+fmt(e.esperado))
+      +fila('Saldo actual (ERP)','L '+fmt(c.saldo||0))
+      +fila('Mora del plan nuevo',e.mora>0?'L '+fmt(e.mora):'Sin mora',e.mora>0?'var(--red)':'var(--green)');
+  } else body='<div class="cart-meta" style="padding:8px 0">Este cliente no tiene un refinanciamiento activo.</div>';
+  div.innerHTML='<div class="modal-card" style="max-width:420px">'
+    +'<button class="modal-x" onclick="document.getElementById(\'refi-ver\').remove()">×</button>'
+    +'<div class="modal-title">📄 Refinanciamiento</div>'
+    +'<div class="modal-sub" style="margin-bottom:12px">'+ibEsc(nombre)+'</div>'+body
+    +'<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin:14px 0 4px">HISTORIAL</div>'
+    +'<div id="refi-ver-hist" class="cart-meta">Cargando…</div>'
+    +(puedeRefinanciar()?'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-g" style="flex:1" onclick="document.getElementById(\'refi-ver\').remove();abrirRefinanciamiento(\''+cartId+'\',\''+esc(nombre)+'\')">'+(rf?'✏️ Solicitar edición (con clave)':'🔄 Registrar refinanciamiento')+'</button></div>':'')
+    +'</div>';
+  document.body.appendChild(div);
+  var hEl=document.getElementById('refi-ver-hist');
+  if(!supa){hEl.textContent='Sin conexión';return;}
+  try{
+    var r=await supa.from('historial_clientes').select('nota,gestor,created_at,tipo').eq('cartera_id',cartId).eq('cliente_nombre',nombre).in('tipo',['refinanciar','refinanciar_quitar','nota']).order('created_at',{ascending:false}).limit(300);
+    if(r.error)throw r.error;
+    var ev=(r.data||[]).filter(function(h){return h.tipo!=='nota'||/refinanciamiento/i.test(h.nota||'');});
+    hEl.innerHTML=ev.length?ev.map(function(h){return '<div style="padding:4px 0;border-bottom:1px dashed var(--border);font-size:11.5px"><div>'+ibEsc(h.nota||'')+'</div><div style="font-family:var(--mono);font-size:9.5px;color:var(--text3)">'+refiFmtF(new Date(h.created_at))+(h.gestor?' · '+ibEsc(h.gestor):'')+'</div></div>';}).join(''):'Sin movimientos.';
+  }catch(e){hEl.textContent='No se pudo cargar el historial';}
+}
+// ── Lista de clientes refinanciados (todas las carteras que el usuario ve, la actual primero) ──
+function listaRefinanciados(cartIdActual){
+  var lista=[];
+  Object.keys(CARTERAS).forEach(function(cid){((CARTERAS[cid]||{}).clientes||[]).forEach(function(c){
+    var rf=refiDe(cid,c.nombre);if(!rf)return;var e=refiEstado(c,cid,rf);
+    lista.push({cid:cid,c:c,rf:rf,e:e});});});
+  lista.sort(function(a,b){return (a.cid===cartIdActual?0:1)-(b.cid===cartIdActual?0:1)||b.e.mora-a.e.mora||a.c.nombre.localeCompare(b.c.nombre);});
+  var old=document.getElementById('refi-lista');if(old)old.remove();
+  var div=document.createElement('div');div.id='refi-lista';div.className='overlay show';
+  var nomCart=function(cid){var d=CARTERAS[cid]||{};return ibEsc(d.nombre||d.label||cid);};
+  var filas=lista.map(function(x){return '<tr style="cursor:pointer" onclick="document.getElementById(\'refi-lista\').remove();verRefinanciamiento(\''+x.cid+'\',\''+esc(x.c.nombre)+'\')">'
+    +'<td class="td-name">'+ibEsc(x.c.nombre)+'<div style="font-family:var(--mono);font-size:9.5px;color:var(--text3)">'+nomCart(x.cid)+'</div></td>'
+    +'<td class="mono">'+x.e.n+'×L '+fmt(x.e.cuota)+'</td>'
+    +'<td class="mono">'+refiFmtF(x.rf.refi_fecha)+'</td>'
+    +'<td class="mono">'+x.e.venc+'/'+x.e.n+'</td>'
+    +'<td class="mono" style="color:'+(x.e.mora>0?'var(--red)':'var(--green)')+'">'+(x.e.mora>0?'L '+fmt(x.e.mora):'Al día')+'</td></tr>';}).join('');
+  div.innerHTML='<div class="modal-card" style="max-width:640px">'
+    +'<button class="modal-x" onclick="document.getElementById(\'refi-lista\').remove()">×</button>'
+    +'<div class="modal-title">🔄 Clientes refinanciados</div>'
+    +'<div class="modal-sub" style="margin-bottom:10px">'+lista.length+' cliente'+(lista.length===1?'':'s')+' · toca uno para ver su refinanciamiento</div>'
+    +(lista.length?'<div style="max-height:60vh;overflow:auto"><table class="tbl" style="width:100%"><thead><tr><th>Cliente</th><th>Plan</th><th>1ª cuota</th><th>Vencidas</th><th>Mora</th></tr></thead><tbody>'+filas+'</tbody></table></div>'
+      :'<div class="cart-meta" style="padding:10px 0">Todavía no hay clientes refinanciados. Se registran con el botón 🔄 en Hoy → Cierre.</div>')
+    +'</div>';
+  document.body.appendChild(div);
 }
 
 // Modal de edición de refinanciamiento
