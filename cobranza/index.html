@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-5';
+var APP_VERSION='20261223-6';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -972,10 +972,12 @@ function enCierreHoy(c,cartId){
   // salvo que despues vino a pagar este mes y quedo sin mora real (caso Ginmy Nectaly Ponce Galeano:
   // pago el 29/10, mora corregida a L0, y la marca lo dejaba en Cierre sumando su cuota al acordado)
   if(p&&p.mora_pendiente&&!pagoCubreMoraPendiente(c,cartId,p))return true;
-  // Refinanciados: siempre en Cierre mientras deban (son de maxima importancia, pedido de Jorge 23-dic).
-  if(refiDe(cartId,c.nombre)&&(c.saldo||0)>0)return true;
-  if(c.tramo==='INACTIVO')return false;
-  if(enGraciaSinPrima(c,p))return false;
+  // Refinanciados (pedido de Jorge 23-dic): en Cierre si no han venido a pagar este mes (aunque esten
+  // en +180d o compraran este mes); si ya pagaron, solo si les queda mora o promesa pendiente (reglas de abajo).
+  if(refiDe(cartId,c.nombre)&&(c.saldo||0)>0&&!fechaVinoMes(c,cartId,p))return true;
+  var _esRefi=!!refiDe(cartId,c.nombre);
+  if(c.tramo==='INACTIVO'&&!_esRefi)return false;
+  if(enGraciaSinPrima(c,p)&&!_esRefi)return false;
   var vino=fechaVinoMes(c,cartId,p);
   if(!vino)return true;
   // Ya vino, pero tiene una promesa de este mes con fecha posterior a ese pago: todavia se espera
