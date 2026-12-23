@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-8';
+var APP_VERSION='20261223-9';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -4174,6 +4174,7 @@ function buildCierreHoy(cartId,rows){
           :'<span style="color:var(--green);font-size:10px;font-weight:600" title="Mora corregida y revisada este mes. Sube con las cuotas nuevas y baja con los pagos.">✅ corregida · L '+fmt(x.mora)+'</span> '
             +'<span class="add-p" onclick="solicitarCorreccionMora(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="Volver a corregir la mora" style="background:var(--purplebg);color:var(--purple)">⚠️ Corregir</span>')
         :'<span class="add-p" onclick="solicitarCorreccionMora(\''+cartId+'\',\''+esc(r.nombre)+'\')" style="background:var(--purplebg);color:var(--purple)">⚠️ Corregir mora</span>'))+(rf?'':refiBtn);
+    moraBtn+=' <span class="add-p" onclick="polToggle(\''+cartId+'\',\''+esc(r.nombre)+'\')" title="'+(polDe(cartId,r.nombre)?'Unidad en policía — tocar para quitar':'Marcar: unidad en la policía')+'" style="'+(polDe(cartId,r.nombre)?'background:var(--red);color:#fff':'background:transparent;color:var(--text3);border:1px dashed var(--border2)')+'">🚓</span>';
     html+='<tr '+rowAlert+'>'
       +'<td class="mono">'+(i+1)+'</td>'
       +'<td class="td-name nombre-link" onclick="irAHistorialCliente(\''+cartId+'\',\''+esc(r.nombre)+'\','+r.cuota+','+r.saldo+')">'+r.nombre+(rf?' <span style="background:var(--amber);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:10px">🔄 Cuenta refinanciada</span>':'')+polBadge(cartId,r.nombre)+cellAlert+'</td>'
@@ -4897,6 +4898,8 @@ async function loadClientHist(cartId,nombre,cuota,saldo){
     if(tieneCeroPrima) html+='<span class="b" style="background:var(--purplebg);color:var(--purple);border:1px solid rgba(96,48,176,.2);font-size:10px">🆕 0 Prima</span>';
     if(tieneArreglo)   html+='<span class="b bg" style="font-size:10px">🤝 Arreglo de pago'+(arregloNota?' · '+arregloNota:'')+'</span>';
     if(nExtensiones)   html+='<span class="b bb" style="font-size:10px">📅 '+nExtensiones+' extensión'+(nExtensiones>1?'es':'')+'</span>';
+    if(refiDe(cartId,nombre)) html+='<span class="b" style="background:var(--amber);color:#fff;font-size:10px">🔄 Cuenta refinanciada</span>';
+    if(polDe(cartId,nombre))  html+='<span class="b" style="background:var(--red);color:#fff;font-size:10px">🚓 Unidad en policía</span>';
     html+='</div></div>';
     html+='<div style="display:flex;gap:5px;flex-wrap:wrap"><span class="add-p" onclick="openAccion(\''+cartId+'\',\''+esc(nombre)+'\','+cuota+','+saldo+')">+ accion</span><button class="btn btn-ghost btn-sm" onclick="document.getElementById(\'hist-detail\').innerHTML=\'\'">✕</button></div></div>';
 
@@ -4906,6 +4909,9 @@ async function loadClientHist(cartId,nombre,cuota,saldo){
     html+='<button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="histMarcar(\''+cartId+'\',\''+esc(nombre)+'\',\'arreglo_pago\')">🤝 Arreglo de pago</button>';
     html+='<button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="histMarcar(\''+cartId+'\',\''+esc(nombre)+'\',\'cero_prima\')">🆕 0 Prima</button>';
     html+='<button class="btn btn-ghost btn-sm" style="font-size:11px" onclick="histMarcar(\''+cartId+'\',\''+esc(nombre)+'\',\'extension_plazo\')">📅 +1 Mes de plazo</button>';
+    var _pol=polDe(cartId,nombre),_rf=refiDe(cartId,nombre);
+    html+='<button class="btn btn-ghost btn-sm" style="font-size:11px;'+(_pol?'background:var(--red);color:#fff;border-color:var(--red)':'')+'" onclick="polToggle(\''+cartId+'\',\''+esc(nombre)+'\')" title="'+(_pol?'Tocar para quitar la marca':'Marcar que la unidad está en la policía')+'">'+(_pol?'🚓 Unidad en policía ✓':'🚓 Unidad en policía')+'</button>';
+    html+='<button class="btn btn-ghost btn-sm" style="font-size:11px;'+(_rf?'background:var(--amber);color:#fff;border-color:var(--amber)':'')+'" onclick="'+(_rf?'verRefinanciamiento':'abrirRefinanciamiento')+'(\''+cartId+'\',\''+esc(nombre)+'\')">'+(_rf?'🔄 Cuenta refinanciada ✓':'🔄 Cuenta refinanciada')+'</button>';
     html+='</div>';
 
     if(prom) html+='<div style="padding:8px 10px;background:var(--purplebg);border-radius:var(--r2);margin-bottom:10px;font-size:12px"><strong>Promesa activa:</strong> '+promBadge(prom)+(prom.fecha?' '+prom.fecha:'')+(prom.monto?' · L '+fmt(prom.monto):'')+(prom.nota?' · '+prom.nota:'')+'</div>';
@@ -6424,7 +6430,9 @@ async function polToggle(cartId,nombre){
   var b=document.getElementById('qcom-pol');if(b){b.textContent=polTexto(polDe(cartId,nombre));b.setAttribute('style',polEstilo(polDe(cartId,nombre)));}
   try{await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'nota',nota:on?'🚓 Unidad en la policía':'🚓 Se quitó la marca: la unidad ya no está en la policía',monto:null,fecha_accion:hoy,fecha_visita:null,gestor:quien,created_at:new Date().toISOString()});}catch(e){console.error('policia:',e);}
   setConn(true,on?'🚓 Marcado: unidad en la policía':'Marca de policía quitada');setTimeout(function(){setConn(true,'Conectado');},2000);
-  quickComentarioHist(cartId,nombre,true);
+  if(document.getElementById('qcom-hist'))quickComentarioHist(cartId,nombre,true);
+  var det=document.getElementById('hist-detail');
+  if(det&&det.innerHTML&&det.innerHTML.indexOf(nombre)>=0){var _c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};loadClientHist(cartId,nombre,_c.cuota||0,_c.saldo||0);}
   if(CURRENT&&CARTERAS[CURRENT])refreshSoft(CURRENT);
 }
 function refiAviso(msg){setConn(true,msg);setTimeout(function(){setConn(true,'Conectado');},3000);}
