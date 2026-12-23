@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261222-2';
+var APP_VERSION='20261223-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -1403,6 +1403,8 @@ function puedeRefinanciar(){
   if(esAprobadorMora())return true;
   if(!USER)return false;
   if(USER.arqueos_rol==='cajera')return true;
+  // Cobradores que no son cajeras pero también refinancian (pedido de Jorge 23-dic).
+  if(USER.codigo==='v_eri'||(USER.nombre||'').toLowerCase().indexOf('erick')===0)return true;
   // Entrada por la Suite (SSO): el rol de Arqueos viene en la sesion de la Suite.
   try{var ss=JSON.parse(sessionStorage.getItem('suite_sesion')||'null');
     if(ss&&ss.accesos_apps&&ss.accesos_apps.arqueos_rol==='cajera')return true;}catch(e){}
