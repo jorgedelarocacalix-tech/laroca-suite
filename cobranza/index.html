@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-4';
+var APP_VERSION='20261223-5';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -972,10 +972,15 @@ function enCierreHoy(c,cartId){
   // salvo que despues vino a pagar este mes y quedo sin mora real (caso Ginmy Nectaly Ponce Galeano:
   // pago el 29/10, mora corregida a L0, y la marca lo dejaba en Cierre sumando su cuota al acordado)
   if(p&&p.mora_pendiente&&!pagoCubreMoraPendiente(c,cartId,p))return true;
+  // Refinanciados: siempre en Cierre mientras deban (son de maxima importancia, pedido de Jorge 23-dic).
+  if(refiDe(cartId,c.nombre)&&(c.saldo||0)>0)return true;
   if(c.tramo==='INACTIVO')return false;
   if(enGraciaSinPrima(c,p))return false;
   var vino=fechaVinoMes(c,cartId,p);
   if(!vino)return true;
+  // Ya vino, pero tiene una promesa de este mes con fecha posterior a ese pago: todavia se espera
+  // ese dinero para el cierre (caso Milton Natael Paz Lanza: pago el 05/12 y prometio L5,000 el 25/12).
+  if(promesaVigente(p)&&!promesaMesSiguiente(p)&&p.fecha&&p.fecha>vino)return true;
   var m=calcMoraCliente(c,cartId);
   // Si la formula no se puede calcular (null: cuota > credito tras deducir prima, cuota 0, etc.) y el cliente
   // sigue debiendo, NO se esconde: queda en Cierre. Caso Cindy Suyapa Padilla Villalobos (R1): 1 cuota de
@@ -3165,8 +3170,15 @@ function calcMoraRefi(c,ov){
     if(HOY.getDate()>=f1.getDate())venc+=1;
     venc=Math.max(0,Math.min(venc,n));
   }
-  var esperado=Math.max(0,Math.round(saldoRefi-venc*cuota));
-  return {esperado:esperado,diferencia:Math.round((c.saldo||0)-esperado),cuotasTrans:venc,refi:true};
+  // 23-dic (caso Milton Natael Paz Lanza): el saldo refinanciado puede traer intereses que el ERP no tiene
+  // (L58,956 vs L50,057 en el ERP). Comparar ese saldo con el del ERP escondia ~2 cuotas de mora.
+  // Por eso la mora se mide por lo PAGADO desde el refinanciamiento: saldo del ERP al refinanciar - saldo de hoy.
+  // Si el ERP sube por encima de ese saldo (se cargo el refinanciamiento en el ERP), se usa el saldo refinanciado.
+  var base=parseFloat(ov.refi_saldo_erp);
+  if(!(base>0)||(c.saldo||0)>base+1)base=saldoRefi;
+  var pagadoDesde=base-(c.saldo||0);
+  var dif=Math.round(venc*cuota-pagadoDesde);
+  return {esperado:Math.round((c.saldo||0)-dif),diferencia:dif,cuotasTrans:venc,refi:true};
 }
 // La cuota nueva del refinanciamiento se pone en c.cuota EN MEMORIA (toda la app la muestra y la usa),
 // guardando la del ERP en c.cuota_erp. Al guardar la cartera en Supabase se devuelve la del ERP
@@ -6303,7 +6315,7 @@ async function mgLoadOverrides(cartId){
         total_credito_real: o.total_credito_real,
         prima_real: o.prima_real || 0,
         nota: o.nota || '',
-        refi_fecha:o.refi_fecha||null, refi_saldo:o.refi_saldo, refi_cuota:o.refi_cuota, refi_cuotas:o.refi_cuotas, refi_por:o.refi_por||''
+        refi_fecha:o.refi_fecha||null, refi_saldo:o.refi_saldo, refi_cuota:o.refi_cuota, refi_cuotas:o.refi_cuotas, refi_por:o.refi_por||'', refi_saldo_erp:o.refi_saldo_erp
       };
     });
   }catch(e){ console.warn('mgLoadOverrides:', e.message); }
@@ -6316,7 +6328,7 @@ async function mgLoadOverridesTodas(){
     var r = await supa.from('mora_overrides').select('*');
     if(r.error) throw r.error;
     (r.data||[]).forEach(function(o){
-      MG_OVERRIDES[o.cartera_id+'::'+o.cliente_nombre] = {num_cuotas_real:o.num_cuotas_real,total_credito_real:o.total_credito_real,prima_real:o.prima_real||0,nota:o.nota||'',refi_fecha:o.refi_fecha||null,refi_saldo:o.refi_saldo,refi_cuota:o.refi_cuota,refi_cuotas:o.refi_cuotas,refi_por:o.refi_por||''};
+      MG_OVERRIDES[o.cartera_id+'::'+o.cliente_nombre] = {num_cuotas_real:o.num_cuotas_real,total_credito_real:o.total_credito_real,prima_real:o.prima_real||0,nota:o.nota||'',refi_fecha:o.refi_fecha||null,refi_saldo:o.refi_saldo,refi_cuota:o.refi_cuota,refi_cuotas:o.refi_cuotas,refi_por:o.refi_por||'',refi_saldo_erp:o.refi_saldo_erp};
     });
   }catch(e){ console.warn('mgLoadOverridesTodas:', e.message); }
 }
@@ -6408,10 +6420,12 @@ async function guardarRefinanciamiento(cartId,nombre){
   var antes=refiDe(cartId,nombre);antes=antes?Object.assign({},antes):null;
   var aut=await refiAutorizar(cartId,nombre);if(aut===false)return;
   var quien=nombreComentarista();
-  var r=await supa.from('mora_overrides').upsert({cartera_id:cartId,cliente_nombre:nombre,refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien,updated_at:new Date().toISOString()},{onConflict:'cartera_id,cliente_nombre'});
+  var _cl=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};
+  var saldoErp=(antes&&parseFloat(antes.refi_saldo_erp)>0)?parseFloat(antes.refi_saldo_erp):(_cl.saldo||0);
+  var r=await supa.from('mora_overrides').upsert({cartera_id:cartId,cliente_nombre:nombre,refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien,refi_saldo_erp:saldoErp,updated_at:new Date().toISOString()},{onConflict:'cartera_id,cliente_nombre'});
   if(r.error){refiAviso('Error: '+r.error.message);return;}
   var key=cartId+'::'+nombre;
-  MG_OVERRIDES[key]=Object.assign({},MG_OVERRIDES[key],{refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien});
+  MG_OVERRIDES[key]=Object.assign({},MG_OVERRIDES[key],{refi_fecha:f,refi_saldo:saldo,refi_cuota:cuota,refi_cuotas:n,refi_por:quien,refi_saldo_erp:saldoErp});
   // Registra el evento y quita la marca "debe refinanciar" del chat (el último evento manda)
   await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'refinanciar_quitar',nota:(antes?'✏️ Refinanciamiento modificado (autorizó '+aut+'): antes '+antes.refi_cuotas+' cuotas de L '+fmt(antes.refi_cuota)+' desde '+antes.refi_fecha+' → ahora saldo L '+fmt(saldo)+' en '+n+' cuotas de L '+fmt(cuota)+', 1ª cuota '+f:'🔄 Refinanciado: saldo L '+fmt(saldo)+' en '+n+' cuotas de L '+fmt(cuota)+', 1ª cuota '+f),monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:quien,created_at:new Date().toISOString()});
   var ov=document.getElementById('refi-overlay');if(ov)ov.remove();
@@ -6422,10 +6436,10 @@ async function guardarRefinanciamiento(cartId,nombre){
 async function quitarRefinanciamiento(cartId,nombre){
   if(!supa)return;
   var aut=await refiAutorizar(cartId,nombre);if(aut===false)return;
-  var r=await supa.from('mora_overrides').update({refi_fecha:null,refi_saldo:null,refi_cuota:null,refi_cuotas:null,refi_por:null}).eq('cartera_id',cartId).eq('cliente_nombre',nombre);
+  var r=await supa.from('mora_overrides').update({refi_fecha:null,refi_saldo:null,refi_cuota:null,refi_cuotas:null,refi_por:null,refi_saldo_erp:null}).eq('cartera_id',cartId).eq('cliente_nombre',nombre);
   if(r.error){refiAviso('Error: '+r.error.message);return;}
   var key=cartId+'::'+nombre;
-  if(MG_OVERRIDES[key])['refi_fecha','refi_saldo','refi_cuota','refi_cuotas','refi_por'].forEach(function(k){MG_OVERRIDES[key][k]=null;});
+  if(MG_OVERRIDES[key])['refi_fecha','refi_saldo','refi_cuota','refi_cuotas','refi_por','refi_saldo_erp'].forEach(function(k){MG_OVERRIDES[key][k]=null;});
   await dbSaveHist({cartera_id:cartId,cliente_nombre:nombre,tipo:'nota',nota:'↩️ Se quitó el refinanciamiento'+(aut?' (autorizó '+aut+')':''),monto:null,fecha_accion:new Date().toISOString().split('T')[0],fecha_visita:null,gestor:nombreComentarista(),created_at:new Date().toISOString()});
   var ov=document.getElementById('refi-overlay');if(ov)ov.remove();
   refiAviso('Refinanciamiento quitado');
@@ -6462,8 +6476,9 @@ async function verRefinanciamiento(cartId,nombre){
       +'<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin:12px 0 4px">CÓMO VA HOY</div>'
       +fila('Cuotas vencidas',e.venc+' de '+e.n)
       +fila('Próxima cuota',e.prox?refiFmtF(e.prox):'Plan terminado')
-      +fila('Debería deber hoy','L '+fmt(e.esperado))
+      +fila('Debería haber pagado','L '+fmt(e.venc*e.cuota))
       +fila('Saldo actual (ERP)','L '+fmt(c.saldo||0))
+      +(parseFloat(rf.refi_saldo_erp)>0?fila('Pagado desde el refinanciamiento','L '+fmt(Math.max(0,parseFloat(rf.refi_saldo_erp)-(c.saldo||0)))):'')
       +fila('Mora del plan nuevo',e.mora>0?'L '+fmt(e.mora):'Sin mora',e.mora>0?'var(--red)':'var(--green)');
   } else body='<div class="cart-meta" style="padding:8px 0">Este cliente no tiene un refinanciamiento activo.</div>';
   div.innerHTML='<div class="modal-card" style="max-width:420px">'
