@@ -808,7 +808,7 @@ function loginRRHH(pin){
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-3';
+var APP_VERSION='20261223-4';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
@@ -3175,14 +3175,23 @@ function aplicarRefiCuotas(cartId){
   var d=CARTERAS[cartId];if(!d||!d.clientes)return;
   d.clientes.forEach(function(c){
     var rf=refiDe(cartId,c.nombre);
-    if(rf){if(c.cuota_erp==null)c.cuota_erp=c.cuota;c.cuota=Math.round(parseFloat(rf.refi_cuota));}
-    else if(c.cuota_erp!=null){c.cuota=c.cuota_erp;delete c.cuota_erp;}
+    if(rf){if(c.cuota_erp==null)c.cuota_erp=c.cuota;c.cuota=Math.round(parseFloat(rf.refi_cuota));
+      // Día de pago del plan nuevo = el día de la 1ª cuota refinanciada
+      var dd=parseInt(String(rf.refi_fecha).slice(8,10));
+      if(dd>0){if(c.dia_pago_erp===undefined)c.dia_pago_erp=(c.dia_pago==null?null:c.dia_pago);c.dia_pago=dd;}}
+    else{
+      if(c.cuota_erp!=null){c.cuota=c.cuota_erp;delete c.cuota_erp;}
+      if(c.dia_pago_erp!==undefined){c.dia_pago=c.dia_pago_erp;delete c.dia_pago_erp;}
+    }
   });
 }
 function clientesParaGuardar(list){
   return (list||[]).map(function(c){
-    if(c.cuota_erp==null)return c;
-    var o=Object.assign({},c,{cuota:c.cuota_erp});delete o.cuota_erp;return o;
+    if(c.cuota_erp==null&&c.dia_pago_erp===undefined)return c;
+    var o=Object.assign({},c);
+    if(c.cuota_erp!=null)o.cuota=c.cuota_erp;
+    if(c.dia_pago_erp!==undefined)o.dia_pago=c.dia_pago_erp;
+    delete o.cuota_erp;delete o.dia_pago_erp;return o;
   });
 }
 // Refinanciados siempre arriba en las listas (pedido de Jorge 23-dic: son de máxima importancia).
@@ -6354,7 +6363,7 @@ function abrirRefinanciamiento(cartId,nombre){
   if(!puedeRefinanciar()){refiAviso('Solo cajeras, Milagro o Jorge registran refinanciamientos. Márcalo en el chat con 🔄 Refinanciar.');return;}
   var c=((CARTERAS[cartId]||{}).clientes||[]).find(function(x){return x.nombre===nombre;})||{};
   var rf=refiDe(cartId,nombre)||{};
-  var dp=c.dia_pago>0?c.dia_pago:HOY.getDate();
+  var dpErp=c.dia_pago_erp!==undefined?c.dia_pago_erp:c.dia_pago;var dp=dpErp>0?dpErp:HOY.getDate();
   var sig=new Date(HOY.getFullYear(),HOY.getMonth()+1,Math.min(dp,28));
   var defF=rf.refi_fecha||(sig.getFullYear()+'-'+String(sig.getMonth()+1).padStart(2,'0')+'-'+String(sig.getDate()).padStart(2,'0'));
   var cErp=c.cuota_erp!=null?Object.assign({},c,{cuota:c.cuota_erp}):c;
@@ -6370,7 +6379,7 @@ function abrirRefinanciamiento(cartId,nombre){
     +inp('refi-saldo','Saldo refinanciado (L)',rf.refi_saldo!=null?rf.refi_saldo:(c.saldo||0),'number','Saldo actual en el ERP: L '+fmt(c.saldo||0))
     +inp('refi-cuota','Nueva cuota (L)',rf.refi_cuota||'','number','Cuota del ERP: L '+fmt(cErp.cuota||0))
     +inp('refi-n','Número de cuotas (nuevo plazo)',rf.refi_cuotas||'','number')
-    +inp('refi-fecha','Fecha de la 1ª cuota nueva',defF,'date')
+    +inp('refi-fecha','📅 Fecha de pago — 1ª cuota nueva',defF,'date','Día de pago del cliente en el ERP: '+(dpErp>0?dpErp+' de cada mes':'sin dato')+'. Desde el refinanciamiento paga el día de esta fecha cada mes.')
     +(rf.refi_fecha?'<div class="form-row" style="background:var(--redbg,#fde8e8);border-radius:5px;padding:9px 12px;margin-top:6px"><label class="form-lbl">🔒 Clave de Milagro, Isis o Jorge para autorizar el cambio</label><input type="password" inputmode="numeric" autocomplete="off" class="form-inp" id="refi-pin"><div id="refi-pin-err" style="font-size:11px;color:var(--red);margin-top:3px"></div></div>':'')
     +'<div style="display:flex;gap:8px;margin-top:14px">'
     +'<button class="btn btn-g" style="flex:1" onclick="guardarRefinanciamiento(\''+cartId+'\',\''+esc(nombre)+'\')">Guardar</button>'
@@ -6447,6 +6456,7 @@ async function verRefinanciamiento(cartId,nombre){
     body='<div style="background:var(--amberbg);border-radius:5px;padding:9px 12px;font-size:12px;color:var(--amber);margin-bottom:10px;font-weight:600">'+e.n+' cuotas de L '+fmt(e.cuota)+' · 1ª cuota '+refiFmtF(rf.refi_fecha)+'</div>'
       +fila('Saldo refinanciado','L '+fmt(rf.refi_saldo||e.n*e.cuota))
       +fila('Cuota del ERP (antes)',c.cuota_erp!=null?'L '+fmt(c.cuota_erp):'—')
+      +fila('Día de pago',parseInt(String(rf.refi_fecha).slice(8,10))+' de cada mes'+(c.dia_pago_erp>0&&c.dia_pago_erp!==parseInt(String(rf.refi_fecha).slice(8,10))?' (ERP: '+c.dia_pago_erp+')':''))
       +fila('Última cuota',refiFmtF(e.fin))
       +fila('Registrado por',rf.refi_por?ibEsc(rf.refi_por):'—')
       +'<div style="font-family:var(--mono);font-size:10px;color:var(--text3);margin:12px 0 4px">CÓMO VA HOY</div>'
