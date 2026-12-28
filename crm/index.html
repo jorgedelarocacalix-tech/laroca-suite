@@ -940,6 +940,25 @@ function clienteLiberado(clientId){
   DB.calls.forEach(function(c){if(c.clientId===clientId&&(!last||(c.dateISO||'')>(last.dateISO||'')))last=c;});
   return last&&last.estado!=='perdido'&&esExVend(last)?(last.userName||last.userId):null;
 }
+// Mapa clientId -> ex-vendedor, en una sola pasada (para el filtro de Clientes)
+function mapaLiberados(){
+  var ult={},m={};
+  DB.calls.forEach(function(c){if(!c.clientId)return;var u=ult[c.clientId];if(!u||(c.dateISO||'')>(u.dateISO||''))ult[c.clientId]=c;});
+  Object.keys(ult).forEach(function(id){var l=ult[id];if(l.estado!=='perdido'&&esExVend(l))m[id]=l.userName||l.userId;});
+  return m;
+}
+// Boton "Clientes de Allison y Brayan": solo aparece si hay clientes libres en las tiendas del usuario
+function pintarBtnLibres(){
+  var m=mapaLiberados(),b=document.getElementById('btn-libres');if(!b)return m;
+  var n=0,noms=[];
+  getPool().forEach(function(c){var v=m[c.id];if(!v)return;n++;if(noms.indexOf(v)<0)noms.push(v);});
+  noms.sort();
+  var quien=!noms.length||noms.length>3?'ex-vendedores':noms.length===1?noms[0]:noms.slice(0,-1).join(', ')+' y '+noms[noms.length-1];
+  b.textContent='🔓 Clientes de '+quien+' ('+n+')';
+  b.style.display=(n||activeCat==='libres')?'':'none';
+  b.style.boxShadow=activeCat==='libres'?'0 0 0 3px #9ae6b4':'none';
+  return m;
+}
 // Lead de un ex-vendedor, sin venta cerrada y de una tienda del usuario actual
 function leadLiberado(l){
   var owner=l.assignedTo||l.createdBy;
@@ -1064,7 +1083,7 @@ function vClientes(){
   var sy=Object.keys(yrs).sort(function(a,b){return a==='todos'?-1:b==='todos'?1:b-a;});
   var yH='<div class="filter-row">'+sy.map(function(y){return '<div class="ytab '+(activeYear===y?'on':'')+'" data-yr="'+y+'" onclick="setYear(this)">'+(y==='todos'?'📅 Todos':y)+'</div>';}).join('')+'</div>';
   var progBar=CU.role==='vendedor'?'<div id="vend-meta-bar"></div>':'';
-  return progBar+cartH+yH+'<div class="filter-row"><button class="cfilter all '+(activeCat==='all'?'on':'')+'" data-cat="all" onclick="setCat(this)">Todos</button><button class="cfilter ex '+(activeCat==='ex'?'on':'')+'" data-cat="ex" onclick="setCat(this)">⭐ Excelente</button><button class="cfilter bu '+(activeCat==='bu'?'on':'')+'" data-cat="bu" onclick="setCat(this)">👍 Bueno</button><button class="cfilter re '+(activeCat==='re'?'on':'')+'" data-cat="re" onclick="setCat(this)">⚠️ Regular</button><button class="cfilter ri '+(activeCat==='ri'?'on':'')+'" data-cat="ri" onclick="setCat(this)">🔴 Riesgoso</button><button class="cfilter" style="border-color:var(--blue);color:var(--blue);'+(activeCat==='cancelados'?'background:var(--bluel);':'')+'" data-cat="cancelados" onclick="setCat(this)">🏁 Cancelados recientes</button><button class="cfilter" style="border-color:#c53030;color:#c53030;'+(activeCat==='retiros'?'background:#fff5f5;':'')+'" data-cat="retiros" onclick="setCat(this)">⚠️ Posible retiro de producto</button><button class="cfilter" style="border-color:#38b2ac;color:#38b2ac;'+(activeCat==='contado'?'background:#e6fffa;':'')+'" data-cat="contado" onclick="setCat(this)">💵 Ventas de contado</button><button class="cfilter" style="border-color:#9f7aea;color:#9f7aea;'+(activeCat==='activos_venta'?'background:#faf5ff;':'')+'" data-cat="activos_venta" onclick="setCat(this)">🛒 Recompra (activos)</button><input class="srch" id="srch" placeholder="🔍 Buscar cliente..." oninput="renderCards()" /><span class="res-ct" id="res-ct"></span></div><div class="cards-grid" id="cards-grid"></div><div id=\"pagination\"></div>';
+  return progBar+cartH+yH+'<div class="filter-row"><button class="cfilter all '+(activeCat==='all'?'on':'')+'" data-cat="all" onclick="setCat(this)">Todos</button><button id="btn-libres" class="cfilter '+(activeCat==='libres'?'on':'')+'" data-cat="libres" onclick="setCat(this)" style="display:none;background:#f0fff4;color:#276749;border:2px solid #48bb78;font-weight:700;"></button><button class="cfilter ex '+(activeCat==='ex'?'on':'')+'" data-cat="ex" onclick="setCat(this)">⭐ Excelente</button><button class="cfilter bu '+(activeCat==='bu'?'on':'')+'" data-cat="bu" onclick="setCat(this)">👍 Bueno</button><button class="cfilter re '+(activeCat==='re'?'on':'')+'" data-cat="re" onclick="setCat(this)">⚠️ Regular</button><button class="cfilter ri '+(activeCat==='ri'?'on':'')+'" data-cat="ri" onclick="setCat(this)">🔴 Riesgoso</button><button class="cfilter" style="border-color:var(--blue);color:var(--blue);'+(activeCat==='cancelados'?'background:var(--bluel);':'')+'" data-cat="cancelados" onclick="setCat(this)">🏁 Cancelados recientes</button><button class="cfilter" style="border-color:#c53030;color:#c53030;'+(activeCat==='retiros'?'background:#fff5f5;':'')+'" data-cat="retiros" onclick="setCat(this)">⚠️ Posible retiro de producto</button><button class="cfilter" style="border-color:#38b2ac;color:#38b2ac;'+(activeCat==='contado'?'background:#e6fffa;':'')+'" data-cat="contado" onclick="setCat(this)">💵 Ventas de contado</button><button class="cfilter" style="border-color:#9f7aea;color:#9f7aea;'+(activeCat==='activos_venta'?'background:#faf5ff;':'')+'" data-cat="activos_venta" onclick="setCat(this)">🛒 Recompra (activos)</button><input class="srch" id="srch" placeholder="🔍 Buscar cliente..." oninput="renderCards()" /><span class="res-ct" id="res-ct"></span></div><div class="cards-grid" id="cards-grid"></div><div id=\"pagination\"></div>';
 }
 // Clientes que cancelaron en Cobranza (ya no aparecen en el PDF, o su saldo llego a 0) —
 // alimentado por pushCancelado() en Cobranza, tabla crm_cancelados. No son parte del pool normal
@@ -1258,6 +1277,7 @@ function renderCardsCancelados(grid,origenFiltro){
 }
 function renderCards(){
   var grid=document.getElementById('cards-grid');if(!grid)return;
+  var _libres=pintarBtnLibres();
   if(activeCat==='cancelados'){renderCardsCancelados(grid,'pago_confirmado');return;}
   if(activeCat==='retiros'){renderCardsCancelados(grid,'posible_retiro_producto');return;}
   if(activeCat==='contado'){renderCardsCancelados(grid,'venta_contado');return;}
@@ -1287,10 +1307,11 @@ function renderCards(){
   if(q)cs=cs.filter(function(c){return c.nombre.toLowerCase().includes(q);});
   cs=cs.map(function(c){return Object.assign({},c,score(c));});
   cs.sort(function(a,b){var ua=a.estado==='urgente'?1:0,ub=b.estado==='urgente'?1:0;if(ua!==ub)return ub-ua;return b.s-a.s;});
-  if(activeCat!=='all')cs=cs.filter(function(c){return c.cat===activeCat;});
+  if(activeCat==='libres')cs=cs.filter(function(c){return !!_libres[c.id];});
+  else if(activeCat!=='all')cs=cs.filter(function(c){return c.cat===activeCat;});
   var rc=document.getElementById('res-ct');if(rc)rc.textContent=cs.length+' clientes';
   if(!cs.length){
-  var msg=CU.role==='vendedor'?
+  var msg=activeCat==='libres'?'<div class="empty-st"><div class="ei">✅</div><p>No hay clientes disponibles con este filtro.</p></div>':CU.role==='vendedor'?
     '<div class="empty-st"><div class="ei">👥</div><p style="font-size:15px;font-weight:600;color:#2d3748;margin-bottom:8px;">Sin clientes en tu cartera</p><p style="font-size:13px;color:#718096;">El administrador debe subir el Excel con los clientes de tu cartera.</p></div>':
     '<div class="empty-st"><div class="ei">🔍</div><p>Sin clientes con este filtro.</p></div>';
   grid.innerHTML=msg;
