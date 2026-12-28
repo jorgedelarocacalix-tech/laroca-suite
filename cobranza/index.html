@@ -642,13 +642,9 @@ Ej: Cliente en casa, dice que paga el viernes. Esposo trabaja fuera. Casa con po
 // ══ CONFIG ══
 var SUPA_URL='https://ixskgawbpwwxdjnkiixt.supabase.co';
 var SUPA_KEY='sb_publishable_-JUaSYPPkq8n4wJIKPtXGw_XMyj3EE7';
-var USUARIOS={
-  '12345':{nombre:'Administrador',rol:'admin',carteras:[]},
-  '2660':{nombre:'Administrador',rol:'admin',carteras:[]},
-  '7777':{nombre:'Jorge',rol:'gerente',carteras:[]},
-  '1111':{nombre:'Equipo Roca',rol:'cobrador',carteras:['ROCA_COMERCIAL','MOTORS','LIBERTAD','BARRIO']},
-  '2222':{nombre:'Equipo Su Mueble',rol:'cobrador',carteras:['MUEBLE','MOTO','DANLI']}
-};
+// Sin PIN fijos en el codigo (2026-12-28): esta pagina es publica y cualquiera podia leerlos.
+// Todos entran con su PIN de RRHH (loginRRHH) o desde la Suite.
+// Dueño = codigo 'ADMIN' de RRHH (Jorge Calix). OJO: 'v_jor' es Jorge, VENDEDOR de Su Moto Danli.
 // PINs compartidos por varias personas — en el chat de comentarios no alcanza
 // con USER.nombre para saber quien escribio de verdad cada mensaje.
 var NOMBRES_GENERICOS=['Administrador','Equipo Roca','Equipo Su Mueble'];
@@ -774,7 +770,7 @@ var RRHH_EQUIPO={
   'u1784044319284':'roca',   // Erick — codigo viejo, ya no coincide con su RRHH actual
   'v_eri':'roca',            // Erick — codigo real actual
   'v_ale':'roca',            // Alejandra
-  'v_jor':'roca'             // Jorge
+  'v_jor':'mueble'             // Jorge, vendedor Su Moto Danli (NO es el dueño)
 };
 // Gerentes de línea de negocio: entran con rol 'gerente' (vista global + subir cartera)
 // en vez del 'cobrador' que les daría RRHH_EQUIPO.
@@ -783,9 +779,7 @@ var RRHH_GERENTES={
                           // coincidia con su RRHH actual y le daba acceso total sin filtrar por sucursal)
   'v_say':1,             // Sayda Hernández
   'v_kar':1,             // Karla
-  'v_gab':1,             // Gabriela
-  'v_jor':1              // Jorge (dueño) — su codigo RRHH cae en RRHH_EQUIPO.roca por defecto
-                          // y sin esto la SSO de la Suite lo entraba como 'cobrador', sin panel global
+  'v_gab':1             // Gabriela
 };
 function loginRRHH(pin){
   return fetch(RRHH_URL+'/rest/v1/rpc/rrhh_login_por_pin',{
@@ -796,24 +790,26 @@ function loginRRHH(pin){
     if(!rrhh) return null;
     if(!rrhh.accesos_apps||!rrhh.accesos_apps.cobranza) return null;
     var _arq=rrhh.accesos_apps.arqueos_rol||null;
-    if(RRHH_GERENTES[rrhh.codigo]) return {nombre:rrhh.nombre,rol:'gerente',carteras:[],arqueos_rol:_arq,codigo:rrhh.codigo};
+    var _suc=rrhh.accesos_apps.sucursales||null;
+    if(rrhh.codigo==='ADMIN') return {nombre:rrhh.nombre,rol:'admin',carteras:[],arqueos_rol:_arq,codigo:rrhh.codigo,sucursales:_suc};
+    if(RRHH_GERENTES[rrhh.codigo]||rrhh.nivel_admin) return {nombre:rrhh.nombre,rol:'gerente',carteras:[],arqueos_rol:_arq,codigo:rrhh.codigo,sucursales:_suc};
     var equipo=RRHH_EQUIPO[rrhh.codigo];
     // Codigo con acceso a cobranza pero todavia sin equipo asignado en el mapa fijo (pasa cada
     // vez que a alguien le cambia el codigo de RRHH, como con Ana o Erick): en vez de rechazarlo
     // con "PIN incorrecto", dar acceso a todas las carteras — igual que ya hacia ssoDesdeSuite()
     // para el mismo caso. Antes esto dejaba a gente entrar a la app via SSO pero sin poder
     // confirmar cambios con su propio PIN (resolverPin -> loginRRHH -> null).
-    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble),arqueos_rol:_arq,codigo:rrhh.codigo};
+    return {nombre:rrhh.nombre,rol:'cobrador',carteras:equipo?RRHH_CARTERAS[equipo]:[].concat(RRHH_CARTERAS.roca,RRHH_CARTERAS.mueble),arqueos_rol:_arq,codigo:rrhh.codigo,sucursales:_suc};
   }).catch(function(){return null;});
 }
 
 // ══ STATE ══
-var APP_VERSION='20261223-9';
+var APP_VERSION='20261228-1';
 var HOY=new Date(); HOY.setHours(0,0,0,0);
 var USER=null, CARTERAS={}, PROMESAS={}, CURRENT=null, CURRENT_TAB=null;
 var CARTERA_SUCURSAL={}; // cartera_id -> 'R1'..'R6', para restringir gerentes a su(s) sucursal(es) RRHH
 // Codigos RRHH exentos del filtro por sucursal: ven todas las carteras aunque su RRHH diga otra cosa.
-var GERENTE_SUCURSAL_EXENTO={'v_jor':1,'ADMIN':1,'v_mil':1,'v_eri':1}; // v_mil: Milagro, v_eri: Erick — acceso a todas las sucursales
+var GERENTE_SUCURSAL_EXENTO={'ADMIN':1,'v_mil':1,'v_eri':1}; // v_mil: Milagro, v_eri: Erick — acceso a todas las sucursales
 // Recibos de arqueos del mes (sucursal::nombre_normalizado -> monto), para "rebajar" del Acordado/Incumplidas
 // a un cliente que ya vino a pagar en caja aunque el PDF de cartera todavia no lo refleje.
 var ARQUEO_MES={};
@@ -1048,7 +1044,8 @@ function usuarioDesdeSuite(){
     var s=JSON.parse(sessionStorage.getItem('suite_sesion')||'null');
     if(!s||!s.codigo)return null;
     if(!s.accesos_apps||s.accesos_apps.cobranza!==true)return null;
-    if(s.nivel_admin||s.codigo==='ADMIN'||RRHH_GERENTES[s.codigo])return {nombre:s.nombre,rol:'gerente',carteras:[],codigo:s.codigo,sucursales:(s.accesos_apps&&s.accesos_apps.sucursales)||null};
+    if(s.codigo==='ADMIN')return {nombre:s.nombre,rol:'admin',carteras:[],codigo:s.codigo,sucursales:(s.accesos_apps&&s.accesos_apps.sucursales)||null};
+    if(s.nivel_admin||RRHH_GERENTES[s.codigo])return {nombre:s.nombre,rol:'gerente',carteras:[],codigo:s.codigo,sucursales:(s.accesos_apps&&s.accesos_apps.sucursales)||null};
     var equipo=RRHH_EQUIPO[s.codigo];
     if(equipo)return {nombre:s.nombre,rol:'cobrador',carteras:RRHH_CARTERAS[equipo],codigo:s.codigo,sucursales:(s.accesos_apps&&s.accesos_apps.sucursales)||null};
     return {__validar:true,s:s};   // codigo no mapeado — validar contra RRHH
@@ -1118,14 +1115,12 @@ function renderPin(){
   }
 }
 function pinEnter(){
-  var u=USUARIOS[PIN_VAL];
-  if(u){ entrarConUsuario(Object.assign({},u,{codigo:PIN_VAL})); return; }
   document.getElementById('pin-err').textContent='Verificando...';
   var pin=PIN_VAL; PIN_VAL='';renderPin();
   loginRRHH(pin).then(function(u2){
     if(!u2){document.getElementById('pin-err').textContent='Código incorrecto';return;}
     document.getElementById('pin-err').textContent='';
-    entrarConUsuario(Object.assign({},u2,{codigo:pin}));
+    entrarConUsuario(u2); // conserva el codigo real de RRHH, nunca el PIN
   });
 }
 // Deep link desde otras apps (ej. Analisis por Equipo): ?cart=SU_MOTO_DANLI&tab=REPORTE
@@ -1398,12 +1393,10 @@ function stopSync(){if(SYNC_T){clearInterval(SYNC_T);SYNC_T=null;}clearInterval(
 function esAprobadorMora(){
   if(!USER)return false;
   if(USER.rol==='admin')return true;
-  // v_mil/v_jor: codigo real de RRHH. '7777': PIN estatico de acceso directo de Jorge
-  // (USUARIOS['7777']), que no pasa por RRHH y por eso no trae ese codigo.
-  if(USER.codigo==='v_mil'||USER.codigo==='v_jor'||USER.codigo==='7777')return true;
+  if(USER.codigo==='v_mil'||USER.codigo==='ADMIN')return true;
   // Respaldo por nombre, por si entra por otra via que no deje ninguno de los codigos de arriba.
   var n=(USER.nombre||'').toLowerCase();
-  return n.indexOf('jorge')===0||n.indexOf('milagro')===0;
+  return n.indexOf('jorge calix')===0||n.indexOf('milagro')===0;
 }
 // Refinanciamientos: aprobadores de mora + todas las cajeras (arqueos_rol 'cajera' en RRHH).
 function puedeRefinanciar(){
@@ -2602,9 +2595,9 @@ var INACT_MIN=5,INACT_SEG=60,_inactCuenta=null,_inactT=null;
 function puedeVerMonitoreo(){
   if(!USER)return false;
   if(USER.rol==='admin')return true;
-  if(['v_jor','v_mil','v_joh','7777'].indexOf(USER.codigo)!==-1)return true;
+  if(['ADMIN','v_mil','v_joh'].indexOf(USER.codigo)!==-1)return true;
   var n=(USER.nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  return n.indexOf('jorge')===0||n.indexOf('milagro')===0||n.indexOf('isis')===0;
+  return n.indexOf('jorge calix')===0||n.indexOf('milagro')===0||n.indexOf('isis')===0;
 }
 function _inactAplica(){
   if(!USER||puedeVerMonitoreo())return false;
@@ -2763,9 +2756,9 @@ function openCartera(id){
   document.getElementById('ai-bubble').style.display='';
   // Barra de modo: solo gerente ve "Todas las carteras"
   var modeBar=document.getElementById('ai-chat-mode-bar');
-  if(modeBar) modeBar.style.display=(USER&&USER.rol==='gerente')?'flex':'none';
+  if(modeBar) modeBar.style.display=(USER&&(USER.rol==='gerente'||USER.rol==='admin'))?'flex':'none';
   // Resetear modo chat a "esta cartera" para cobradores
-  if(USER&&USER.rol!=='gerente') switchChatMode('cartera');
+  if(USER&&USER.rol!=='gerente'&&USER.rol!=='admin') switchChatMode('cartera');
   renderDash(id);
   showBienvenida(id);
 }
@@ -3242,9 +3235,9 @@ function refiCmp(cartId,a,b){var ra=refiDe(cartId,a.nombre)?1:0,rb=refiDe(cartId
 // Quién puede autorizar con su clave la edición/quita de un refinanciamiento ya registrado.
 function esAutorizadorRefi(u){
   if(!u)return false;
-  if(['v_mil','v_joh','v_jor','ADMIN','7777'].indexOf(u.codigo)>=0)return true;
+  if(['v_mil','v_joh','ADMIN'].indexOf(u.codigo)>=0)return true;
   var n=(u.nombre||'').toLowerCase();
-  return n.indexOf('milagro')===0||n.indexOf('isis')===0||n.indexOf('jorge')===0;
+  return n.indexOf('milagro')===0||n.indexOf('isis')===0||n.indexOf('jorge calix')===0;
 }
 function cuotaEfectiva(c,cartId){var rf=refiDe(cartId,c.nombre);return rf?parseFloat(rf.refi_cuota):(c.cuota||0);}
 
@@ -3968,10 +3961,8 @@ function exportTramoExcel(){
 
 // ══ PROYECCION HOY → CIERRE (solo admin) ══
 // Acuerdo de pago rápido: solo fecha + monto (es una promesa, no necesita el modal completo de gestión)
-// Resuelve un PIN (individual RRHH o los 4 genericos) a {nombre,rol,...}, o null si no es valido.
+// Resuelve un PIN de RRHH a {nombre,rol,...}, o null si no es valido.
 async function resolverPin(pin){
-  var u=USUARIOS[pin];
-  if(u) return Object.assign({},u,{codigo:pin});
   return await loginRRHH(pin);
 }
 function abrirAcuerdoRapido(cartId,nombre,montoDefault){
