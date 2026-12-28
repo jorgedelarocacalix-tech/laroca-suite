@@ -380,7 +380,7 @@ function sbUp(t,d){return sbF(t,'POST',Array.isArray(d)?d:[d]);}
 function sbDel(t,q){return sbF(t,'DELETE',null,q);}
 function saveCtoSB(c,cid){sbUp('clientes',{id:c.id,cartera_id:cid,nombre:c.nombre,telefono:c.telefono||null,estado:c.estado||'pendiente',kb_col:c.kbCol||null,kb_comments:c.kbComments||[],total_pagos:c.totalPagos||0,monto_total:c.montoTotal||0,ultimo_pago:c.ultimoPago||null,primer_pago:c.primerPago||null,antiguedad:c.antiguedad||0,patron:c.patron||'Mensual',payments:c.payments||[]});}
 function saveCalltoSB(call){sbUp('gestiones',{id:call.id,client_id:call.clientId,cartera_id:call.carteraId,user_id:call.userId,user_name:call.userName,date_str:call.date,date_iso:call.dateISO,resultado:call.resultado,estado:call.estado,producto:call.producto||null,notas:call.notas||null,num2:call.num2||null});}
-function saveLeadToSB(l){sbUp('leads',{id:l.id,nombre:l.nombre,telefono:l.telefono||null,fecha_contacto:l.fechaContacto||null,fuente:l.fuente||null,producto:l.producto||null,notas:l.notas||null,lead_col:l.leadCol||'nl',kb_comments:l.kbComments||[],created_by:l.createdBy||null,created_at:l.createdAt||null,assigned_to:l.assignedTo||null,lead_cartera:l.leadCartera||null});}
+function saveLeadToSB(l){if(CU&&CU.role==='vendedor'&&exVendNombre(l.assignedTo||l.createdBy))l.assignedTo=CU.name;sbUp('leads',{id:l.id,nombre:l.nombre,telefono:l.telefono||null,fecha_contacto:l.fechaContacto||null,fuente:l.fuente||null,producto:l.producto||null,notas:l.notas||null,lead_col:l.leadCol||'nl',kb_comments:l.kbComments||[],created_by:l.createdBy||null,created_at:l.createdAt||null,assigned_to:l.assignedTo||null,lead_cartera:l.leadCartera||null});}
 function loadFromSB(){
   // Fetch all pages from Supabase (max 1000 per page)
   function fetchAll(table,query){
@@ -403,8 +403,10 @@ function loadFromSB(){
     fetchAll('clientes',clientesQuery),
     fetchAll('gestiones','?select=*&order=created_at.desc'),
     sbF('usuarios','GET',null,'?select=*'),
-    fetchAll('leads','?select=*&order=created_at')
+    fetchAll('leads','?select=*&order=created_at'),
+    sbF('rpc/crm_vendedores_baja')
   ]).then(function(res){
+    if(Array.isArray(res[4]))EX_VEND=res[4];
     var cl=res[0]||[],ge=res[1]||[],us=res[2]||[],ld=res[3]||[];
     DB.clients={};
     // BUG 2026-09-24: este mapa remapeaba ids de cartera viejos/duplicados a carteras REALES (roca1motors,
@@ -923,6 +925,30 @@ function getCarterasVend(){
   if(!cart||cart.length===0)return DB.carteras.map(function(x){return x.id;});
   return Array.isArray(cart)?cart:[cart];
 }
+// Vendedores dados de baja en RRHH (rpc crm_vendedores_baja): sus clientes y leads quedan libres para el equipo.
+var EX_VEND=[];
+function exVendNombre(nombre){
+  var n=(nombre||'').trim().toLowerCase();if(!n||!EX_VEND.length)return false;
+  var us=DB.users.filter(function(u){return(u.name||'').trim().toLowerCase()===n;});
+  // Si otra persona activa usa el mismo nombre (ej. Alejandra), no se libera
+  return us.length>0&&us.every(function(u){return EX_VEND.indexOf(u.id)>=0;});
+}
+function esExVend(call){return call.userId?EX_VEND.indexOf(call.userId)>=0:exVendNombre(call.userName);}
+// Nombre del ex-vendedor si fue el ultimo en gestionar al cliente; null si no aplica
+function clienteLiberado(clientId){
+  var last=null;
+  DB.calls.forEach(function(c){if(c.clientId===clientId&&(!last||(c.dateISO||'')>(last.dateISO||'')))last=c;});
+  return last&&last.estado!=='perdido'&&esExVend(last)?(last.userName||last.userId):null;
+}
+// Lead de un ex-vendedor, sin venta cerrada y de una tienda del usuario actual
+function leadLiberado(l){
+  var owner=l.assignedTo||l.createdBy;
+  if(l.leadCol==='nv'||!exVendNombre(owner))return false;
+  var mias=getCarterasVend(),pool=l.leadCartera?getPoolByCartera(l.leadCartera):null;
+  var carts=pool?pool.carteras:[];
+  if(!pool){var u=DB.users.find(function(x){return(x.name||'').trim().toLowerCase()===owner.trim().toLowerCase();});carts=(u&&Array.isArray(u.cartera))?u.cartera:[];}
+  return carts.some(function(c){return mias.indexOf(c)>=0;});
+}
 function getActiveVendedor(clientId){
   // Admin and subadmin never see blocks
   if(!CU||CU.role==='admin'||CU.role==='subadmin')return null;
@@ -937,6 +963,8 @@ function getActiveVendedor(clientId){
   var last=allCalls[0];
   // If last gestión is 'perdido', client is free
   if(last.estado==='perdido')return null;
+  // Si ya no trabaja en la empresa, el cliente queda libre
+  if(esExVend(last))return null;
   var lastVend=(last.userName||last.userId||'').trim().toLowerCase();
   var curUser=(CU.name||'').trim().toLowerCase();
   // If I was the last one to manage, not blocked
@@ -1282,6 +1310,7 @@ function renderCards(){
     var isBlocked=activeVend!==null;
     h+='<div class="ccard" data-cid="'+c._cid+'" data-id="'+c.id+'" onclick="openCl(this.dataset.cid,this.dataset.id)" style="'+(isBlocked?'border-color:#fed7d7;':'')+'">';
     if(isBlocked)h+='<div style="background:#fff5f5;padding:5px 12px;font-size:11px;font-weight:700;color:#c53030;display:flex;align-items:center;gap:5px;">🔒 Gestionando hoy: '+activeVend+'</div>';
+    else{var _lib=clienteLiberado(c.id);if(_lib)h+='<div style="background:#f0fff4;padding:5px 12px;font-size:11px;font-weight:700;color:#276749;">🔓 Disponible · antes lo atendía '+_lib+'</div>';}
     h+='<div class="ccard-top '+c.cat+'"></div>';
     h+='<div class="cc-head"><div class="cc-av av-'+c.cat+'">'+c.nombre[0]+'</div><div class="cc-info"><div class="cc-name">'+c.nombre+'</div><div class="cc-sub">'+tel+cn+'</div></div><span class="cat-badge cb-'+c.cat+'">'+c.ic+' '+c.lbl+'</span></div>';
     h+='<div class="cc-score"><div class="sbw"><div class="sb-bar sb-'+c.cat+'" style="width:'+c.s+'%"></div></div><span class="sn sn-'+c.cat+'">'+c.s+'</span></div>';
@@ -2633,7 +2662,7 @@ function renderKanban(){
       });
     }
     var _fbVend=kbSelVend||(CU.role==='vendedor'?CU.name:null);
-    if(_fbVend)pool=pool.filter(function(l){return(l.assignedTo||l.createdBy||'').trim().toLowerCase()===_fbVend.trim().toLowerCase();});
+    if(_fbVend)pool=pool.filter(function(l){return(l.assignedTo||l.createdBy||'').trim().toLowerCase()===_fbVend.trim().toLowerCase()||(CU.role==='vendedor'&&!kbSelVend&&leadLiberado(l));});
     cids=[];colField='leadCol';defCol='nl';
   } else if(activeBoard==='nuevos'){
     pool=DB.newLeads||[];
@@ -2647,7 +2676,7 @@ function renderKanban(){
       });
     }
     var _leadVend=kbSelVend||(CU.role==='vendedor'?CU.name:null);
-    if(_leadVend)pool=pool.filter(function(l){return(l.assignedTo||l.createdBy||'').trim().toLowerCase()===_leadVend.trim().toLowerCase();});
+    if(_leadVend)pool=pool.filter(function(l){return(l.assignedTo||l.createdBy||'').trim().toLowerCase()===_leadVend.trim().toLowerCase()||(CU.role==='vendedor'&&!kbSelVend&&leadLiberado(l));});
     cids=[];colField='leadCol';defCol='nl';
   } else {
     cids=kbActiveCart?[kbActiveCart]:(CU.role==='vendedor'?getCarterasVend():DB.carteras.map(function(x){return x.id;}));
@@ -2704,7 +2733,8 @@ function renderKanban(){
       h+='<div class="kb-card-name">'+c.nombre+'</div>';
       if(c.telefono)h+='<div class="kb-card-tel">📞 '+c.telefono+'</div>';
       if(c.fuente)h+='<div class="kb-card-sub" style="color:var(--blue);">'+c.fuente+'</div>';
-      if(isLead&&c.assignedTo)h+='<div style="font-size:10px;font-weight:700;color:#6b46c1;margin-top:2px;">👤 '+c.assignedTo+'</div>';
+      if(isLead&&leadLiberado(c))h+='<div style="font-size:10px;font-weight:700;color:#276749;margin-top:2px;">🔓 Disponible · antes '+(c.assignedTo||c.createdBy)+'</div>';
+      else if(isLead&&c.assignedTo)h+='<div style="font-size:10px;font-weight:700;color:#6b46c1;margin-top:2px;">👤 '+c.assignedTo+'</div>';
       else if(isLead)h+='<div style="font-size:10px;color:#a0aec0;margin-top:2px;">👤 Sin asignar</div>';
       if(!isLead&&c.antiguedad)h+='<div class="kb-card-sub">'+( c.antiguedad||0)+'m · L '+fmt(c.montoTotal||0)+'</div>';
       if(lastCom)h+='<div class="kb-card-note">💬 '+lastCom.fecha.split(' ')[0]+' — '+lastCom.texto.slice(0,40)+'</div>';
