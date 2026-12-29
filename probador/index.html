@@ -1,0 +1,139 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Probador del bot La Roca</title>
+<meta name="robots" content="noindex,nofollow"><style>
+:root{color-scheme:light dark;--bg:light-dark(#c8102e,#5d0817);--on:#fff;--sup:light-dark(#fff,#18191c);--ink:light-dark(#17181b,#f1f1f3);--mut:light-dark(#5b5f68,#a9adb6);--bot:light-dark(#eceef1,#2b2d32);--cli:#0866ff;--lin:light-dark(#d9dce1,#3a3d44);--av:light-dark(#fff0c2,#4a3a08);--avi:light-dark(#4b3500,#ffe9a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--on);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,p{margin:0}button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:1080px;margin:auto;padding:24px 16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px);gap:36px;align-items:start}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;font-weight:800}
+.lado>p{margin:10px 0 22px;max-width:46ch}h2{font-size:18px;margin-bottom:10px}
+.casos{display:grid;gap:8px}.casos button{min-height:52px;text-align:left;padding:9px 14px;border:1px solid #ffffff66;border-radius:12px;background:#ffffff1a}.casos button:hover{background:#ffffff33}.casos b{display:block}.casos span{font-size:14px}
+.nota{font-size:14px;margin-top:18px!important}
+.tel{background:var(--sup);color:var(--ink);border-radius:26px;overflow:hidden;display:flex;flex-direction:column;height:min(800px,calc(100dvh - 48px));box-shadow:0 18px 50px #0006}
+.cab{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--lin)}.cab select{flex:1;font-weight:700}
+.cab select,.cab button,.pie button{min-height:44px;border:1px solid var(--lin);border-radius:12px;background:var(--sup);padding:0 12px}
+#c{flex:1;overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.m{max-width:82%;padding:9px 14px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}.cliente{align-self:flex-end;background:var(--cli);color:#fff}.bot{align-self:flex-start;background:var(--bot)}
+#c img{align-self:flex-start;width:min(240px,72%);border-radius:16px;display:block}
+.av{align-self:center;color:var(--mut);font-size:14px;text-align:center;padding:4px 10px}.ven{align-self:stretch;background:var(--av);color:var(--avi);border-radius:14px;padding:12px 14px;font-size:15px;white-space:pre-wrap}.ven b{display:block}
+form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--lin)}form input{flex:1;min-height:46px;border:1px solid var(--lin);border-radius:23px;background:var(--bot);padding:0 16px}form button{min-height:46px;border:0;border-radius:23px;padding:0 18px;background:var(--cli);color:#fff;font-weight:700}button:disabled{opacity:.5;cursor:default}
+.rap{display:flex;gap:8px;align-items:center;padding:0 16px 8px;font-size:14px;color:var(--mut);min-height:36px}.rap input{width:20px;height:20px}
+.quien{display:block;font-weight:700;margin-bottom:22px}.quien input{display:block;width:100%;max-width:320px;min-height:46px;margin-top:6px;padding:0 14px;border:0;border-radius:12px;background:var(--sup);color:var(--ink);font-weight:400}
+.largo{max-height:430px;overflow-y:auto}.sep{margin-top:22px}
+.real{align-self:stretch;border:1px solid var(--lin);border-radius:14px;padding:4px 14px;font-size:15px}.real summary{min-height:40px;display:flex;align-items:center;cursor:pointer;font-weight:700}.real p{margin:0 0 8px;overflow-wrap:anywhere}
+.cor{padding:0 14px 8px;font-size:14px;color:var(--mut)}.cor textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--lin);border-radius:12px;background:var(--bot);color:var(--ink);padding:8px 12px;font-size:16px;resize:none}
+.pie{padding:0 12px 12px;display:flex;gap:8px}.pie button{flex:1;font-size:15px}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px 12px}h1{font-size:30px}.lado>p{margin:6px 0 14px}.casos,.largo{display:flex;overflow:auto hidden;max-height:none;padding-bottom:4px}.casos button{flex:none;width:200px}.tel{height:min(760px,92dvh)}}
+</style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;700;800&display=swap"></head><body>
+<main><section class="lado"><h1>Probador del bot</h1><p>Escoja un chat real y vea qué le contesta el bot. Cuando el cliente real deje de escribir, siga usted como si fuera él. No le llega a nadie.</p>
+<label class="quien">¿Quién está probando?<input id="q" autocomplete="name" maxlength="40" placeholder="Su nombre"></label>
+<h2>Chats reales de diciembre</h2><div class="casos largo" id="reales"></div>
+<h2 class="sep">Casos armados</h2><div class="casos" id="casos"></div>
+<p class="nota">Usa las mismas reglas, lista y fotos que el bot. Las pruebas y correcciones quedan guardadas para Jorge. No escriba identidades ni teléfonos verdaderos de clientes: invente los números.</p></section>
+<section class="tel" aria-label="Chat de prueba"><div class="cab"><select id="e" aria-label="Página"><option>La Roca</option><option>La Roca Motors</option><option>Su Mueble</option></select><button id="r" type="button">Empezar de nuevo</button></div>
+<div id="c" aria-live="polite"></div>
+<form id="f"><input id="t" autocomplete="off" maxlength="600" aria-label="Mensaje del cliente" placeholder="Escriba como cliente"><button id="env">Enviar</button></form>
+<label class="rap"><input type="checkbox" id="v"> Sin pausas, para revisar rápido</label><div class="cor"><label for="k">¿Qué contestó mal y qué debió decir?</label><textarea id="k" rows="2" maxlength="600"></textarea></div><div class="pie"><button id="wa" type="button">Guardar corrección</button><button id="cp" type="button">Copiar</button></div></section></main>
+<script>
+const API='https://upaenjotkocmdvfuobii.supabase.co/functions/v1/bot-probador';
+let clave=new URLSearchParams(location.hash.slice(1)).get('k')||'';
+try{clave?localStorage.setItem('kp',clave):clave=localStorage.getItem('kp')||''}catch{}
+async function api(o,signal){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:clave,...o}),signal});const d=await r.json().catch(()=>({}));if(!r.ok)throw{code:d.code||'red'};return d}
+function inicia(D){
+const $=i=>document.getElementById(i),c=$('c');
+const CASOS=[['Juan: el sofá cama','Insiste con el precio','La Roca','Juan',['Precio del sofá cama y colores disponibles?','Es para dos personas','Pero dígame el precio','Solo quiero saber cuánto vale']],
+['Denis: moto al crédito','Trabaja en una finca','La Roca Motors','Denis',['Ocupo una moto para trabajar en la finca','Al crédito, soy de La Libertad','Tengo 9000 de prima y puedo pagar 3500 al mes','Trabajo cortando café','Tengo 2 hijos','Casa propia']],
+['Tania: refrigeradora','Escribe a Danlí','Su Mueble','Tania',['Tiene refrigeradora de 6 pies?','Quisiera saber el precio, a ver si al contado o al crédito']],
+['Ana: ¿es un robot?','Pide hablar con alguien','La Roca','Ana',['hola','busco una cama matrimonial','usted es un robot o una persona?']],
+['Luis: molesto','Reclama por un producto','La Roca','Luis',['Buenas, la lavadora que les compré no sirve y nadie me contesta']]];
+let h=[],datos={},nombre='',corrida=0,ocupado=false,ctl=null,idp=crypto.randomUUID(),caso='';
+const sube=correccion=>api({a:'guardar',id:idp,quien:$('q').value.trim(),emp:$('e').value,caso,h:h.slice(-200),correccion});
+const sample={json:async(p,o)=>(await api({a:'turno',emp:$('e').value,pedido:p},o.signal)).r};
+function el(k,t){const x=document.createElement(k==='foto'?'img':'div');if(k==='foto'){x.src='f'+t+'.jpg';x.alt=D.fotos[t-1][0]}else if(k==='real'){x.className='real';const d=document.createElement('details'),s=document.createElement('summary');s.textContent='Qué se le contestó ese día';d.append(s,...t.map(l=>{const p=document.createElement('p');p.textContent=l;return p}));x.append(d)}else{x.className=k==='av'||k==='ven'?k:'m '+k;if(k==='ven'){const b=document.createElement('b');const cr=/^\s*SOLICITUD DE CR/i.test(t||''),em=$('e').value;x.style.whiteSpace='pre-wrap';b.textContent=cr?'Correo para créditos\nPara: los 5 correos de créditos\nAsunto: '+(em==='La Roca'?'Cliente de Roca 1':em==='La Roca Motors'?'Cliente de Roca Motors':'Cliente de Su Mueble Danlí')+', solicitud de crédito\n':'Aquí pasa al vendedor, con este resumen:';b.style.whiteSpace='pre-wrap';b.style.overflowWrap='anywhere';x.append(b,t||'Sin resumen')}else x.textContent=t}c.append(x);c.scrollTop=c.scrollHeight;return x}
+function pinta(){c.textContent='';h.forEach(m=>el(m.k,m.t));if(!h.length)el('av','Escriba abajo o escoja un cliente de prueba.')}
+function guarda(){try{localStorage.setItem('probador',JSON.stringify({h,datos,nombre,idp,caso,e:$('e').value}))}catch{}}
+function mas(k,t){if(!h.length)c.textContent='';h.push({k,t});el(k,t);guarda()}
+// Ficha: lo que el cliente ya contestó. [clave, qué es, cómo se reconoce la pregunta, pregunta de respaldo]
+const FICHA=[['trabajo','a qué se dedica',/a qu[eé] se dedica|en qu[eé] trabaja|cu[aá]l es su (?:trabajo|oficio)/i,'¿A qué se dedica?'],
+['lugar_trabajo','nombre del lugar donde trabaja y dónde queda',/(?:en qu[eé]|c[oó]mo se llama|nombre de|d[oó]nde queda|direcci[oó]n de).{0,25}(?:escuela|empresa|negocio|trabaj|finca)|d[oó]nde trabaja/i,'¿Cómo se llama el lugar donde trabaja y dónde queda?'],
+['hijos','hijos a cargo',/\bhijos\b/i,'¿Tiene hijos a cargo?'],
+['vivienda','casa propia, pagando o alquilada',/casa (?:es )?propia|alquila|es propia/i,'¿Vive en casa propia o alquila?'],
+['pago_vivienda','cuánto paga al mes de casa o alquiler (solo si paga)',/cu[aá]nto paga.{0,40}(?:casa|alquiler|renta|mes)/i,''],
+['direccion_casa','dirección exacta de la casa',/direcci[oó]n.{0,30}(?:casa|vivienda|donde vive|exacta)|d[oó]nde vive/i,'¿Cuál es la dirección exacta de su casa?'],
+['ingreso','cuánto gana al mes',/cu[aá]nto (?:gana|es su (?:ingreso|sueldo|salario))|ingresos? (?:mensual|al mes)|cu[aá]les son sus ingresos/i,'¿Cuánto gana al mes, más o menos?'],
+['tiempo_trabajo','cuánto tiempo tiene de trabajar ahí',/(?:cu[aá]nto tiempo|cu[aá]ntos (?:años|meses)|desde cu[aá]ndo).{0,45}(?:trabaj|labor|ah[ií]|empleo|dando clase|negocio)/i,'¿Cuánto tiempo tiene de trabajar ahí?'],
+['constancia','si tiene constancia de trabajo',/constancia/i,'¿Tiene constancia de trabajo?'],
+['otros_prestamos','otros préstamos',/otros? (?:pr[eé]stamo|cr[eé]dito|deuda)|(?:pr[eé]stamo|deuda|cr[eé]dito)s? (?:activ|pendient|con otr)/i,'¿Tiene otros préstamos?'],
+['central','problemas con la Central de Riesgo',/central de riesgo|problemas? con (?:la )?central/i,'¿Ha tenido algún problema con la Central de Riesgo?'],
+['nombre','nombre completo',/nombre completo|su nombre\b/i,'¿Cuál es su nombre completo?'],
+['identidad','número de identidad (13 dígitos)',/\bidentidad\b|\bDNI\b/i,'¿Cuál es su número de identidad?'],
+['telefono','teléfono (8 dígitos)',/tel[eé]fono|n[uú]mero de (?:celular|whats)|su celular/i,'¿Cuál es su número de teléfono?'],
+['ciudad','ciudad',/(?:qu[eé]|cu[aá]l) (?:ciudad|municipio)|de d[oó]nde (?:es|nos escribe)/i,'¿De qué ciudad es?'],
+['gestion','todo por este medio o en la tienda',/gestionar|por este medio/i,'¿Quiere hacer todo el trámite por este medio o prefiere venir a la tienda?'],
+['referencias','referencias familiares y personales, o el día de visita',null,''],['plan','plan de cuotas que eligió',null,'']];
+const dichoCli=()=>h.filter(m=>m.k==='cliente').map(m=>m.t);
+function anota(d){for(const[k]of FICHA){if(k==='identidad'||k==='telefono')continue;const v=String(d?.[k]??'').trim();if(v&&!/^(?:null|undefined|falta|pendiente|n\/?a|no (?:dijo|ha dicho|se sabe|especific|indic|mencion))/i.test(v))datos[k]=v.slice(0,300)}
+for(const x of dichoCli()){const n=x.replace(/(\d)[\s-]+(?=\d)/g,'$1');const i=n.match(/(?<!\d)\d{13}(?!\d)/),p=n.match(/(?<!\d)(?:504)?([2389]\d{7})(?!\d)/);if(i)datos.identidad??=i[0];if(p)datos.telefono??=p[1]}}
+const plano=x=>x.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g,'').replace(/\s+/g,' ').trim();
+// Devuelve por qué la pregunta está repetida, o ''
+function repite(T){const q=T.at(-1)||'';if(!q.includes('?')||/referencia|familiar|conocid/i.test(q))return'';
+const K=FICHA.filter(f=>f[2]?.test(q));if(K.length)return K.every(f=>datos[f[0]])?K.map(f=>f[1]+': '+datos[f[0]]).join('; '):'';
+const i=h.findIndex(m=>m.k==='bot'&&plano(m.t)===plano(q));return i>=0&&h.slice(i).some(m=>m.k==='cliente')?'esa misma pregunta ya se hizo y el cliente ya respondió':''}
+const enCredito=()=>FICHA.filter(f=>datos[f[0]]&&!['ciudad','nombre','telefono'].includes(f[0])).length>1;
+const falta=()=>FICHA.filter(f=>!datos[f[0]]&&!(f[0]==='pago_vivienda'&&/propia/i.test(datos.vivienda||'')&&!/pag/i.test(datos.vivienda)));
+function estado(b){ocupado=b;$('env').disabled=b}
+function limpia(){corrida++;idp=crypto.randomUUID();caso='';$('k').value='';ctl?.abort();h=[];datos={};nombre='';estado(false);pinta();guarda()}
+// Mismo seguro del bot: no escribe cifras que el cliente no haya dicho
+const cif=t=>(String(t).match(/(?<![\d-])(?:\d{1,3}(?:[.,]\d{3})+|\d{4,6})(?![\d-])/g)||[]).map(x=>x.replace(/[.,]/g,'')).filter(x=>!/^202[4-8]$/.test(x));
+// Con la identidad ya dada, puede escribir las cuotas de la lista
+const LISTA=new Set(cif(D.lista));
+const listoCuotas=()=>h.some(m=>m.k==='cliente'&&/\d{13}/.test(m.t.replace(/[\s-]/g,'')));
+function trae(r){if(listoCuotas()&&cif(r).every(x=>LISTA.has(x)||cif(h.filter(m=>m.k==='cliente').map(m=>m.t).join(' ; ')).includes(x)))return false;const d=new Set(cif(h.filter(m=>m.k==='cliente').map(m=>m.t).join(' \n ')));return cif(r).some(x=>!d.has(x))||/\b(?:L|Lps?|HNL)\.?\s?\d/i.test(r)&&!d.size}
+// Mismo orden y mismas pausas que el bot real
+const HALAGO=/^[¡!\s]*(?:va,?\s+\S+,?\s+gracias|qu[eé]\s+(?:bueno|bonito|s[uú]per|lindo|bien|alegr|chivo|genial)|(?:muchas\s+)?gracias por (?:contar|compartir|los datos))/i;
+function una(l){const o=[];for(const m of Array.isArray(l)?l:[]){const t=String(m||'').trim();if(!t||HALAGO.test(t)&&!t.includes('?'))continue;const q=t.match(/^[\s\S]*?\?(?:\s*\p{Extended_Pictographic}\uFE0F?)?/u);o.push(q?q[0].trim():t);if(q||o.length===3)break}return o}
+const espera=ms=>new Promise(o=>setTimeout(o,$('v').checked?Math.min(ms,350):ms));
+function pedido(emp,aviso=''){anota();return `${nombre?'Nombre del cliente en Facebook: '+nombre+'\n\n':''}CONVERSACIÓN HASTA AHORA (JSON, en orden):\n${JSON.stringify(h.filter(m=>m.k!=='ven'&&m.k!=='real'&&m.k!=='av').slice(-400).map(m=>m.k==='foto'?{de:'tú',foto_enviada:m.t}:{de:m.k==='cliente'?'cliente':'tú',texto:m.t}))}\n\nFICHA DEL CLIENTE (ya contestado; está PROHIBIDO volver a preguntarlo, aunque sea con otras palabras):
+${FICHA.filter(f=>datos[f[0]]).map(f=>'- '+f[1]+': '+datos[f[0]]).join('\n')||'(nada todavía)'}${enCredito()?'\n\nFALTA PARA EL CRÉDITO (sigue con lo primero que aplique; antes revisa si ya está en la conversación):\n'+falta().map(f=>'- '+f[1]).join('\n'):''}${aviso}
+
+Escribe tu siguiente mensaje al cliente. Responde solo con JSON: {"datos": {"clave": "lo que dijo el cliente"}, "mensajes": ["texto", "texto"], "traspasar": true o false, "motivo": "texto", "fotos": [números]}
+En "datos" pones todo lo que el cliente ya contestó en la conversación, incluido su último mensaje, con estas claves: ${FICHA.map(f=>f[0]).join(', ')}. Omite las que no ha dicho. "referencias" va solo cuando ya dio las 6 o el día de visita.`}
+async function turno(texto,k){const emp=$('e').value;for(const x of[].concat(texto))mas('cliente',x);estado(true);let w=null;const escribe=()=>{w=el('av','Escribiendo…')};
+try{ctl=new AbortController();const ini=Date.now();setTimeout(()=>{if(k===corrida&&ocupado&&!w)escribe()},$('v').checked?0:2500);let r=await sample.json(pedido(emp),{cache:false,signal:ctl.signal});if(k!==corrida)return true;
+anota(r?.datos);let T=una(r?.mensajes),rep=r?.traspasar?'':repite(T);
+if(rep){const r2=await sample.json(pedido(emp,'\n\nATENCIÓN: ibas a preguntar "'+T.at(-1)+'", pero ya está contestado ('+rep+'). Haz otra pregunta, la que sigue.'),{cache:false,signal:ctl.signal});if(k!==corrida)return true;r=r2;anota(r?.datos);T=una(r?.mensajes);
+if(!r?.traspasar&&repite(T)){const s=enCredito()&&falta().find(f=>f[3]);if(s)T=[s[3]]}}
+guarda();if(T.length>1){const MUL=/^[¡!\s]*(?:perfecto|excelente|muy bien|listo|entendido|claro)[\s.!😊🙌👍]*$/iu,rec=h.filter(m=>m.k==='bot').slice(-8).some(m=>/^[¡!\s]*(?:perfecto|excelente|muy bien|listo|entendido)/i.test(m.t));if(rec)T=T.filter(x=>!MUL.test(x))}if(!T.length&&!r?.traspasar)throw{code:'vacio'};
+if(!r?.traspasar&&T.length&&enCredito()&&!T.some(m=>m.includes('?'))&&!dichoCli().at(-1).includes('?')){const s=falta().find(f=>f[3]);if(s)T=[...T.slice(0,2),s[3]]}
+if(T.some(trae)&&!r.traspasar&&h.some(m=>m.k==='bot'&&/presupuesto o qué cuota/.test(m.t))){r.traspasar=true;r.motivo||='El cliente insiste con el precio.'}
+if(T.some(trae))T=r.traspasar?['¡Perfecto! 🙌 Ya le paso con un compañero para que le ayude con eso.']:['Tenemos opciones para distintos presupuestos 😊','¿Más o menos qué presupuesto o qué cuota tiene en mente?'];
+const ya=new Set(h.filter(m=>m.k==='foto').map(m=>m.t));
+const F=Array.isArray(r.fotos)?[...new Set(r.fotos.map(Number))].filter(n=>D.fotos[n-1]?.[1].includes(emp)&&!ya.has(n)).slice(0,3):[];
+const cola=[...T.slice(0,-1).map(t=>['bot',t]),...F.map(n=>['foto',n]),...T.slice(-1).map(t=>['bot',t])];
+await espera(Math.max(0,5000-(Date.now()-ini)));if(k!==corrida)return true;
+for(const[q,t]of cola){w?.remove();escribe();await espera(q==='foto'?2500:Math.min(9000,2200+t.length*65));if(k!==corrida)return true;w.remove();w=null;mas(q,t)}
+if(r.traspasar===true){mas('ven',String(r.motivo||''));return true}return false}
+catch(x){if(k!==corrida)return true;w?.remove();w=null;const q=x?.code;el('av',q==='clave'?'Este link ya no sirve. Pídale el nuevo a Jorge.':q==='tope'?'Ya se hicieron todas las pruebas de hoy. Siga mañana.':q==='saldo'?'La cuenta del bot se quedó sin saldo. Avísele a Jorge.':q==='rate_limited'?'Hay muchas pruebas a la vez. Intente en un minuto.':'No llegó la respuesta. Escriba el mensaje otra vez.');while(h.length&&h.at(-1).k!=='cliente')h.pop();for(const _ of[].concat(texto))h.pop();return true}
+finally{if(k===corrida){estado(false);if(h.length)sube().catch(()=>{})}}}
+const PROFE=[['cliente','Quiero una tele LG de 43, ¿se puede al crédito?'],['bot','Sí, la TV LG smart de 43 pulgadas se puede al crédito.'],['foto',154],['bot','Cuéntenos, ¿a qué se dedica?'],['cliente','Soy profesor doy clase en una escuela'],['bot','¿Tiene hijos a cargo?'],['cliente','2'],['bot','¿Vive en casa propia o alquila?'],['cliente','La estoy pagando'],['bot','Excelente. ¿En qué escuela trabaja y dónde queda?']];
+{const x=document.createElement('button');x.type='button';const y=document.createElement('b'),z=document.createElement('span');y.textContent='Profe: seguir el caso';z.textContent='Va en la escuela donde trabaja';x.append(y,z);x.onclick=()=>{limpia();$('e').value='La Roca';nombre='Jorge';h=PROFE.map(([k,t])=>({k,t}));datos={trabajo:'profesor',hijos:'2',vivienda:'la está pagando'};pinta();guarda();document.querySelector('.tel').scrollIntoView({block:'start'})};$('casos').append(x)}
+CASOS.forEach(([a,b,emp,n,ms])=>{const x=document.createElement('button');x.type='button';const y=document.createElement('b'),z=document.createElement('span');y.textContent=a;z.textContent=b;x.append(y,z);x.onclick=async()=>{limpia();$('e').value=emp;nombre=n;const k=corrida;if(innerWidth<800)document.querySelector('.tel').scrollIntoView({block:'start'});for(const m of ms){if(await turno(m,k)||k!==corrida)break;await new Promise(o=>setTimeout(o,$('v').checked?700:3500));if(k!==corrida)break}};$('casos').append(x)});
+const pausa=()=>new Promise(o=>setTimeout(o,$('v').checked?700:3500));
+D.reales.forEach(([n,a,emp,f,ts,v])=>{const x=document.createElement('button');x.type='button';const y=document.createElement('b'),z=document.createElement('span');y.textContent=n+': '+a;z.textContent=emp+', '+f;x.append(y,z);x.onclick=async()=>{limpia();$('e').value=emp;nombre=n;caso=n+': '+a;const k=corrida;if(innerWidth<800)document.querySelector('.tel').scrollIntoView({block:'start'});
+let paso=false;for(const m of ts){const antes=h.length;paso=await turno(m,k);if(k!==corrida)return;if(h.length<=antes)return;if(paso)break;await pausa();if(k!==corrida)return}
+mas('real',v);if(!paso)mas('av','Hasta aquí escribió el cliente real. Siga usted como si fuera él.')};$('reales').append(x)});
+$('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(!t||ocupado)return;$('t').value='';turno(t,corrida)};
+$('r').onclick=limpia;$('e').onchange=limpia;
+const texto=max=>{const L=h.filter(m=>m.k!=='av'&&m.k!=='real').map(m=>({cliente:'Cliente: ',bot:'Bot: ',foto:'Bot mandó foto: ',ven:'Pasó al vendedor: '})[m.k]+(m.k==='foto'?D.fotos[m.t-1][0]:m.t));let c=L.join('\n');if(max&&c.length>max)c='(últimos mensajes)\n'+c.slice(-max);return 'Prueba del bot\nProbó: '+($('q').value.trim()||'sin nombre')+'\nPágina: '+$('e').value+'\nCorrección: '+($('k').value.trim()||'(ninguna)')+'\n\n'+c};
+const aviso=(b,t)=>{const o=b.dataset.o??=b.textContent;b.textContent=t;setTimeout(()=>b.textContent=o,2600)};
+$('cp').onclick=async()=>{if(!h.length)return aviso($('cp'),'No hay chat');try{await navigator.clipboard.writeText(texto());aviso($('cp'),'Copiada')}catch{aviso($('cp'),'No se pudo')}};
+$('wa').onclick=async()=>{const x=$('k').value.trim();if(!h.length)return aviso($('wa'),'Primero haga una prueba');if(!$('q').value.trim()){$('q').focus();return aviso($('wa'),'Ponga su nombre')}if(!x){$('k').focus();return aviso($('wa'),'Escriba la corrección')}$('wa').disabled=true;try{await sube(x);aviso($('wa'),'Guardada, gracias')}catch{aviso($('wa'),'No se guardó, intente otra vez')}$('wa').disabled=false};
+try{$('q').value=localStorage.getItem('quien')||''}catch{}$('q').onchange=()=>{try{localStorage.setItem('quien',$('q').value)}catch{}};
+let d;try{d=JSON.parse(localStorage.getItem('probador'))}catch{}if(d?.h){h=d.h;nombre=d.nombre||'';datos=d.datos||{};$('e').value=d.e||'La Roca';idp=d.idp||idp;caso=d.caso||''}pinta();
+}
+api({a:'datos'}).then(inicia).catch(x=>{document.getElementById('c').textContent=x.code==='clave'?'Este link no está completo o ya no sirve. Pídaselo a Jorge.':'No se pudo cargar. Revise su internet y abra otra vez el link.';document.getElementById('env').disabled=true});
+document.getElementById('f').addEventListener('submit',e=>e.preventDefault());
+</script></body></html>
