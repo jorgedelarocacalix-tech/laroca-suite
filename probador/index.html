@@ -39,7 +39,7 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--lin)}form
 <label class="rap"><input type="checkbox" id="v"> Sin pausas, para revisar rápido</label><div class="cor"><label for="k">¿Qué contestó mal y qué debió decir?</label><textarea id="k" rows="2" maxlength="600"></textarea></div><div class="pie"><button id="wa" type="button">Guardar corrección</button><button id="cp" type="button">Copiar</button></div></section></main>
 <script>
 const API='https://upaenjotkocmdvfuobii.supabase.co/functions/v1/bot-probador';
-let clave=new URLSearchParams(location.hash.slice(1)).get('k')||'';
+let clave=new URLSearchParams(location.search).get('k')||new URLSearchParams(location.hash.slice(1)).get('k')||'';
 try{clave?localStorage.setItem('kp',clave):clave=localStorage.getItem('kp')||''}catch{}
 async function api(o,signal){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({k:clave,...o}),signal});const d=await r.json().catch(()=>({}));if(!r.ok)throw{code:d.code||'red'};return d}
 function inicia(D){
@@ -134,6 +134,8 @@ $('wa').onclick=async()=>{const x=$('k').value.trim();if(!h.length)return aviso(
 try{$('q').value=localStorage.getItem('quien')||''}catch{}$('q').onchange=()=>{try{localStorage.setItem('quien',$('q').value)}catch{}};
 let d;try{d=JSON.parse(localStorage.getItem('probador'))}catch{}if(d?.h){h=d.h;nombre=d.nombre||'';datos=d.datos||{};$('e').value=d.e||'La Roca';idp=d.idp||idp;caso=d.caso||''}pinta();
 }
-api({a:'datos'}).then(inicia).catch(x=>{document.getElementById('c').textContent=x.code==='clave'?'Este link no está completo o ya no sirve. Pídaselo a Jorge.':'No se pudo cargar. Revise su internet y abra otra vez el link.';document.getElementById('env').disabled=true});
+const entra=()=>api({a:'datos'}).then(d=>{document.getElementById('c').textContent='';document.getElementById('env').disabled=false;inicia(d)}).catch(x=>{if(x.code==='clave'){const c=document.getElementById('c'),p=document.createElement('p'),f=document.createElement('form'),i=document.createElement('input'),b=document.createElement('button');p.textContent=clave?'Esa clave no es. Revísela y pruebe otra vez.':'Escriba la clave que le dio Jorge para entrar.';i.setAttribute('aria-label','Clave');i.autocapitalize='none';i.autocomplete='off';i.placeholder='Clave';b.textContent='Entrar';f.style.padding='0';f.style.border='0';f.append(i,b);f.onsubmit=e=>{e.preventDefault();clave=i.value.trim();try{localStorage.setItem('kp',clave)}catch{}entra()};c.replaceChildren(p,f);document.getElementById('env').disabled=true;return}
+document.getElementById('c').textContent='No se pudo cargar. Revise su internet y abra otra vez el link.';document.getElementById('env').disabled=true});
+entra();
 document.getElementById('f').addEventListener('submit',e=>e.preventDefault());
 </script></body></html>
