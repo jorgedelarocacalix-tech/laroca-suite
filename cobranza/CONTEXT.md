@@ -1,25 +1,24 @@
 # Cobranza App — Contexto del proyecto
 
 Repo: https://github.com/jorgedelarocacalix-tech/COBRAZNA-  
-**Netlify (producción):** https://laroca-cobranza-app.netlify.app  
+**Railway vía Suite (producción):** https://laroca-suite-production.up.railway.app/cobranza/  
 GitHub Pages (secundario): https://jorgedelarocacalix-tech.github.io/COBRAZNA-/  
+Netlify: DESACTIVADO — bloqueado por falta de créditos ("Account credit usage exceeded")  
 Stack: Vanilla JS · HTML único (index.html ~6500 líneas) · Supabase · Claude Haiku (Anthropic)  
 Supabase project ID: `ixskgawbpwwxdjnkiixt`
 
-Deploy: `netlify deploy --prod --dir=.` desde `/Users/jorgecalix/cobranza-app`
+Deploy principal: copiar `index.html` a `/Users/jorgecalix/laroca-suite/cobranza/` y desde ahí `railway up` (la suite sirve esta app en la ruta `/cobranza/`). Luego commit + push en ambos repos.
+Deploy secundario GH Pages: commit + push a `main`; GitHub Pages sirve la raíz del repo.
 
 ---
 
-## Usuarios / PINs
+## Usuarios / acceso
 
-| PIN   | Nombre        | Rol      | Carteras                                      |
-|-------|---------------|----------|-----------------------------------------------|
-| 7777  | Jorge         | gerente  | Todas (vista global)                          |
-| 12345 | Administrador | admin    | Todas + subir PDFs                            |
-| 1111  | Equipo Roca   | cobrador | ROCA_COMERCIAL, MOTORS, LIBERTAD, BARRIO      |
-| 2222  | Equipo Su Mueble | cobrador | MUEBLE, MOTO, DANLI                       |
-
-El PIN 7777 (gerente) al entrar abre automáticamente el chat IA en modo "Todas las carteras".
+Sin PIN fijos en el codigo (se quitaron el 2026-12-28 por seguridad: la pagina es publica).
+Todos entran con su PIN de RRHH (RPC `rrhh_login_por_pin`) o desde la Suite.
+- Dueño: codigo RRHH `ADMIN` (Jorge Calix) → rol `admin`.
+- `v_jor` es Jorge, VENDEDOR de Su Moto Danli. No darle permisos de dueño.
+- NUNCA escribir un PIN en este repo.
 
 ---
 
@@ -59,7 +58,7 @@ El PIN 7777 (gerente) al entrar abre automáticamente el chat IA en modo "Todas 
 
 ## Funcionalidades implementadas
 
-### Pantalla Inicio (gerente PIN 7777)
+### Pantalla Inicio (gerente rol admin/gerente)
 - KPIs globales: pagaron este mes, meta global %, vencidos hoy, mora 120d+, Prometido
 - Tabla "Sistema vs Asesores" con columnas: Cartera, Pendientes, Sistema, **Proyectado** (de cierre_proyeccion), Asesores, Diferencia, Editados
 
@@ -146,6 +145,6 @@ ECG_DATA[cartId_tramoId_idx] = { fecha, count, clientes, idx, cartId, tramoId, c
 - Los PDFs de cartera se parsean client-side con pdf.js
 - Supabase se usa para persistencia de promesas, historial y snapshots
 - El bot usa Claude Haiku via Supabase Edge Functions (Deno/TypeScript)
-- Deploy: `netlify deploy --prod --dir=.` (Netlify CLI vinculado a `laroca-cobranza-app`)
-- netlify.toml configurado con `Cache-Control: no-cache` para HTML — usuarios siempre ven versión nueva
+- Deploy: Railway vía suite (`laroca-suite/cobranza/` + `railway up`) — Netlify bloqueado por créditos
+- nginx de la suite sirve HTML con `Cache-Control: no-cache` — usuarios siempre ven versión nueva
 - Si una PC no carga la app: revisar DNS (cambiar a 8.8.8.8 / 8.8.4.4 resolvió en una ocasión)
