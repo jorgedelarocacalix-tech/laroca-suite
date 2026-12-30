@@ -1374,7 +1374,7 @@ function modalNuevoEmpleado(){
 }
 
 /* ---- Accesos por app (checkboxes reutilizables) ---- */
-const APPS_SUITE = [['rrhh','RRHH'],['crm','CRM'],['cobranza','Cobranza'],['cierre','Análisis de Cierre'],['equipos','Equipos'],['arqueos','Arqueos'],['fintrack','Fintrack'],['erp','ERP']];
+const APPS_SUITE = [['rrhh','RRHH'],['crm','CRM'],['cobranza','Cobranza'],['cierre','Análisis de Cierre'],['equipos','Equipos'],['arqueos','Arqueos'],['fintrack','Fintrack'],['alquileres','Alquileres'],['erp','ERP']];
 const SUCS_SUITE = [['R1','R1 Comercial'],['R2','R2 Barrio Arriba'],['R3','R3 Motors La Libertad'],['R4','R4 Su Mueble'],['R5','R5 Su Moto'],['R6','R6 (pruebas)']];
 function accesosAppsBuilder(prefix, accesos){
   accesos = accesos || {};
@@ -1517,7 +1517,8 @@ function modalEditarAccesos(emp){
     <div class="row-end"><button class="link" id="ea-cancel">Cancelar</button><button class="btn gold sm" id="ea-save">Guardar accesos</button></div>`);
   document.getElementById('ea-cancel').onclick = closeModal;
   document.getElementById('ea-save').onclick = async () => {
-    const accesos = leerAccesosAppsBuilder('ea-acc');
+    // Conserva permisos que no tienen casilla (sin_autorizar, solo_fichas, crm_monitor…)
+    const accesos = {...(emp.accesos_apps||{}), ...leerAccesosAppsBuilder('ea-acc')};
     const nivel = document.getElementById('ea-nivel').value || null;
     const {error} = await sb.rpc('rrhh_admin_actualizar_accesos', {
       p_admin_codigo: state.session.codigo, p_admin_pin: state.session.pin,

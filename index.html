@@ -78,6 +78,8 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .card-clon::before{background:#C6285A}
 .card-cot::before{background:#F97316}
 .card-sac::before{background:#14B8A6}
+.card-ing::before{background:#4C9BE8}
+.card-alq::before{background:#6C93F5}
 
 .app-ic{font-size:40px;line-height:1}
 .app-name{font-size:16px;font-weight:800;color:#fff}
@@ -100,6 +102,8 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
 .btn-erp{background:#261C0C;color:#F59E0B}
 .btn-cot{background:#2A1408;color:#F97316}
 .btn-sac{background:#062A26;color:#14B8A6}
+.btn-ing{background:#0C2036;color:#4C9BE8}
+.btn-alq{background:#141D38;color:#6C93F5}
 
 .app-arrow{
   position:absolute;top:16px;right:16px;
@@ -338,6 +342,14 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
     <span class="app-btn btn-fin">Abrir Pagos →</span>
   </a>
 
+  <a data-app="alquileres" class="app-card card-alq" href="alquileres/?v=20261230a">
+    <span class="app-arrow">↗</span>
+    <div class="app-ic">🏠</div>
+    <div class="app-name">Alquileres</div>
+    <div class="app-desc">Cobro de alquileres, recibos y transferencias bloqueadas para Arqueos.</div>
+    <span class="app-btn btn-alq">Abrir Alquileres →</span>
+  </a>
+
   <a data-app="rrhh" class="app-card card-rrhh" href="rrhh/?v=20260822a">
     <span class="app-arrow">↗</span>
     <div class="app-ic">🧑‍💼</div>
@@ -352,6 +364,14 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;just
     <div class="app-name">Análisis por Equipo</div>
     <div class="app-desc">Ventas, cobro vs. proyectado, mora, inventario sin movimiento y recompra por equipo.</div>
     <span class="app-btn btn-eqp">Abrir Análisis →</span>
+  </a>
+
+  <a data-app="erp" class="app-card card-ing" href="ingreso-motos/?v=20261230b">
+    <span class="app-arrow">↗</span>
+    <div class="app-ic">🏍️</div>
+    <div class="app-name">Ingreso de Motos</div>
+    <div class="app-desc">Suba la guía de remisión del proveedor para ingresar las motos al ERP.</div>
+    <span class="app-btn btn-ing">Subir guía →</span>
   </a>
 
   <a data-app="erp" class="app-card card-erp" href="erp/?v=20260822a">

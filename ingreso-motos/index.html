@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ingreso de Motos · La Roca</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;font-size:14px;background:#E8EAF0;color:#202124;min-height:100vh}
+.app{max-width:760px;margin:0 auto;background:#F4F5F8;min-height:100vh;box-shadow:0 0 24px rgba(0,0,0,.14);padding-bottom:40px}
+button,input,select{font:inherit}
+.header{background:#185FA5;color:#fff;padding:14px;position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:8px;box-shadow:0 2px 8px rgba(0,0,0,.18)}
+.header h1{font-size:17px;font-weight:700}
+.hbtn{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:8px 12px;font-size:13px;cursor:pointer;text-decoration:none;white-space:nowrap}
+.caja{margin:12px;background:#fff;border-radius:8px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.caja h2{font-size:15px;margin-bottom:12px}
+.campo{margin-bottom:12px}
+.campo label,.etq{display:block;font-size:12px;font-weight:600;color:#555;margin-bottom:4px}
+.campo input,.campo select{width:100%;border:1px solid #CCD3DE;border-radius:7px;padding:10px;font-size:16px;background:#fff;color:inherit}
+.campo .mal{border-color:#A32D2D;background:#FDF3F3}
+.serie{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.4px}
+.provs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.prov{border:1px solid #CCD3DE;background:#fff;border-radius:8px;padding:10px;text-align:left;cursor:pointer;min-height:54px;color:inherit}
+.prov b{display:block;font-size:14px}.prov span{font-size:11.5px;color:#666}
+.prov.sel{border:2px solid #185FA5;background:#EEF5FF;padding:9px}
+.prov.sel span{color:#185FA5;font-weight:600}
+.prov:disabled{cursor:not-allowed;background:#F4F5F8;color:#777}
+.subir{display:block;border:2px dashed #B9C6D8;border-radius:10px;padding:18px 14px;text-align:center;color:#185FA5;font-weight:600;cursor:pointer;background:#F7FAFE;overflow-wrap:anywhere}
+.subir small{display:block;font-weight:400;color:#666;margin-top:3px}
+.subir:focus-within{outline:2px solid #185FA5}
+.subir input{position:absolute;opacity:0;width:1px;height:1px}
+.btn{border:none;background:#185FA5;color:#fff;border-radius:8px;padding:12px 16px;font-weight:700;cursor:pointer;min-height:44px}
+.btn.ancho{width:100%}.btn.verde{background:#3B6D11}
+.btn.sec{border:1px solid #C9D3E0;background:#fff;color:#444;font-weight:600}
+.btn.rojo{border:1px solid #E5B5B5;background:#fff;color:#A32D2D;font-weight:600}
+.btn.rojo.armado{background:#A32D2D;color:#fff}
+.btn:disabled{opacity:.6;cursor:wait}
+.acciones{display:flex;gap:8px;flex-wrap:wrap;padding:0 12px 12px}
+.acciones .btn:first-child{flex:1 1 200px}
+.error{color:#A32D2D;font-size:13px;margin-bottom:10px}
+.guia{display:block;width:100%;text-align:left;border:none;border-top:1px solid #EEF0F4;background:none;padding:12px 0;cursor:pointer;color:inherit}
+.guia:first-of-type{border-top:none}
+.guia .l1{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.guia .l2,.nota{font-size:12.5px;color:#666;margin-top:3px;line-height:1.45}
+.est{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap;background:#E3E6EC;color:#444}
+.est.revisar,.est.error{background:#FBE6E6;color:#A32D2D}
+.est.confirmada{background:#EAF3DE;color:#3B6D11}
+.est.autorizada{background:#E3EEFB;color:#0D3D6E}
+.est.ingresada{background:#3B6D11;color:#fff}
+.aviso{background:#FFF6DD;color:#7A4E0C;border-radius:8px;padding:10px 12px;margin:12px;line-height:1.5}
+.aviso.ok{background:#EAF3DE;color:#2F580D}.aviso.mal{background:#FBE6E6;color:#8A2222}
+.moto{border-top:1px solid #EEF0F4;padding:12px 0}
+.moto:first-of-type{border-top:none;padding-top:0}
+.moto .t{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.moto .serie{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.mini{border:1px solid #C9D3E0;background:#fff;color:#185FA5;border-radius:6px;padding:6px 10px;font-size:12.5px;font-weight:600;cursor:pointer;min-height:34px}
+.dudas{color:#A32D2D;font-size:12.5px;font-weight:600;margin-top:5px;line-height:1.45}
+.edit{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;margin-top:10px}
+.edit .campo.todo{grid-column:1/-1}
+@media(max-width:420px){.edit{grid-template-columns:1fr}}
+.check{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer;grid-column:1/-1}
+.check input{width:20px;height:20px}
+.vacio{text-align:center;color:#666;padding:26px 12px;line-height:1.6}
+.spinner{width:26px;height:26px;border:3px solid #DDE1E8;border-top-color:#185FA5;border-radius:50%;animation:gira .8s linear infinite;margin:0 auto 10px}
+@keyframes gira{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation-duration:3s}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header"><h1>Ingreso de Motos</h1><span id="volver"></span></div>
+  <main id="contenido"></main>
+</div>
+<script>
+const SB_URL = 'https://upaenjotkocmdvfuobii.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVwYWVuam90a29jbWR2ZnVvYmlpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzg4NjQzMzUsImV4cCI6MjA5NDQ0MDMzNX0.am0lcEwz4-HK0KvrPBtv1QB7joNYDpOuQNhbc1HjwZ8';
+// "listo" solo cuando la función guias-ingreso ya sabe leer la guía de ese proveedor
+const PROVEEDORES = [
+  { id: 'UMA', nombre: 'UMA', listo: true },
+  { id: 'MOVESA', nombre: 'MOVESA', listo: true },
+  { id: 'DIUNSA', nombre: 'DIUNSA' },
+  { id: 'HONDUCAMAS', nombre: 'Honducamas' },
+  { id: 'PADILLA', nombre: 'Padilla' },
+];
+const DESTINOS = ['La Roca Motors #1', 'La Roca Motors #2', 'La Roca Motors #3', 'Su Moto Comayagua', 'Su Moto Danlí'];
+const ESTADOS = { leyendo: 'Pendiente de leer', error: 'No se pudo leer', revisar: 'Falta revisar', confirmada: 'Pendiente de autorizar', autorizada: 'Pendiente de ingresar', ingresada: 'Ingresada' };
+const CAMPOS = [['chasis', 'Chasis', 1], ['motor', 'Motor', 1], ['marca', 'Marca'], ['modelo', 'Modelo'], ['color', 'Color'], ['anio', 'Año'], ['documento', 'Documento', 1]];
+
+let SESION = null;
+try { SESION = JSON.parse(sessionStorage.getItem('suite_sesion') || 'null'); } catch (e) {}
+if (!(SESION && SESION.accesos_apps && SESION.accesos_apps.erp === true)) location.replace('/');
+
+const S = { guias: null, autoriza: false, abierta: null, editando: {}, borrador: {}, proveedor: 'UMA', destino: '', comentario: '', archivos: [], ocupado: '', error: '', armado: false };
+const $ = id => document.getElementById(id);
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const plural = (n, u, v) => `${n} ${n === 1 ? u : v}`;
+const fecha = t => new Date(t).toLocaleString('es-HN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+
+async function api(accion, datos = {}) {
+  let r;
+  try {
+    r = await fetch(`${SB_URL}/functions/v1/guias-ingreso`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY },
+      body: JSON.stringify({ accion, codigo: SESION.codigo, pin: SESION.pin, ...datos }),
+    });
+  } catch (e) { throw new Error('No hay conexión. Intente de nuevo.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'No se pudo completar. Intente de nuevo.');
+  return d;
+}
+
+const guiaAbierta = () => (S.guias || []).find(g => g.id === S.abierta);
+async function cargar() {
+  try {
+    const d = await api('listar');
+    S.guias = d.guias; S.autoriza = d.puede_autorizar; S.errorLista = '';
+  } catch (e) { S.errorLista = e.message; }
+}
+
+// ── PANTALLAS ──
+function pintar() {
+  const g = guiaAbierta();
+  $('volver').innerHTML = g ? '<button class="hbtn" onclick="cerrar()">← Guías</button>' : '<a class="hbtn" href="/">← Apps</a>';
+  $('contenido').innerHTML = g ? pantallaGuia(g) : pantallaInicio();
+}
+
+function opcionesDestino(sel) {
+  return `<option value="">Elija la tienda</option>` + DESTINOS.map(d => `<option ${d === sel ? 'selected' : ''}>${d}</option>`).join('');
+}
+
+function pantallaInicio() {
+  const n = S.archivos.length;
+  return `
+  <section class="caja">
+    <h2>Subir guía de remisión</h2>
+    <div class="campo"><span class="etq">Proveedor</span><div class="provs">
+      ${PROVEEDORES.map(p => `<button type="button" class="prov ${p.id === S.proveedor ? 'sel' : ''}" aria-pressed="${p.id === S.proveedor}" ${p.listo ? '' : 'disabled'} onclick="S.proveedor='${p.id}';pintar()"><b>${p.nombre}</b><span>${p.listo ? '✓ Listo' : 'Próximamente'}</span></button>`).join('')}
+    </div></div>
+    <div class="campo"><label for="destino">Tienda que recibió las motos</label>
+      <select id="destino" onchange="S.destino=this.value">${opcionesDestino(S.destino)}</select></div>
+    <div class="campo"><label class="subir">${n ? esc(n === 1 ? S.archivos[0].name : plural(n, 'foto', 'fotos')) + '<small>Toque para cambiar</small>' : '📄 Elegir la guía<small>PDF o fotos, todas las hojas</small>'}
+      <input type="file" accept="application/pdf,image/*" multiple onchange="elegir(this.files)"></label></div>
+    <div class="campo"><label for="comentario">Comentario (opcional)</label>
+      <input id="comentario" maxlength="200" value="${esc(S.comentario)}" oninput="S.comentario=this.value" placeholder="Ej.: el camión descargó en la tienda"></div>
+    ${S.error ? `<div class="error" role="alert">${esc(S.error)}</div>` : ''}
+    <button class="btn ancho" onclick="subir()" ${S.ocupado ? 'disabled' : ''}>${S.ocupado || 'Subir guía'}</button>
+  </section>
+  <section class="caja"><h2>Guías</h2>${listaGuias()}</section>`;
+}
+
+function listaGuias() {
+  if (S.errorLista) return `<div class="error">${esc(S.errorLista)}</div><button class="btn sec" onclick="refrescar()">Intentar de nuevo</button>`;
+  if (!S.guias) return '<div class="vacio"><div class="spinner"></div>Cargando…</div>';
+  if (!S.guias.length) return '<div class="vacio">Todavía no hay guías. Suba la primera arriba.</div>';
+  return S.guias.map(g => {
+    const n = g.im_motos.length, est = g.estado;
+    return `<button class="guia" onclick="abrir('${g.id}')">
+      <div class="l1"><span>${esc(g.proveedor)}${n ? ' · ' + plural(n, 'moto', 'motos') : ''}</span><span class="est ${est}">${ESTADOS[est]}</span></div>
+      <div class="l2">${esc(g.destino)} · ${fecha(g.creado_en)} · ${esc(g.creado_nombre || g.creado_por)}</div></button>`;
+  }).join('');
+}
+
+function mensajeEstado(g) {
+  if (g.estado === 'leyendo') return '<div class="aviso">La guía ya está guardada y pendiente de leer.<br>Puede salir y volver más tarde. No la suba de nuevo.</div>';
+  if (g.estado === 'error') return `<div class="aviso mal">${esc(g.error)}</div>`;
+  if (g.estado === 'revisar') return `<div class="aviso">Compare con la moto lo que está en rojo, corrija si hace falta y toque <b>Confirmar datos</b>.${g.avisos.map(a => '<br><b>' + esc(a) + '</b>').join('')}</div>`;
+  const pendiente = g.avisos.length ? '<br>Aviso de la lectura: ' + g.avisos.map(esc).join('. ') : '';
+  if (g.estado === 'confirmada') return `<div class="aviso ok">Datos confirmados. ${S.autoriza ? 'Falta su autorización.' : 'Falta la autorización de Jorge.'}${pendiente}</div>`;
+  if (g.estado === 'autorizada') return '<div class="aviso ok">Autorizada. Pendiente de ingresar al ERP.</div>';
+  const t = g.erp_resultado && g.erp_resultado.transacciones;
+  return `<div class="aviso ok">Ya está en el ERP.${t ? '<br>Transacciones: ' + esc(t.join(', ')) : ''}</div>`;
+}
+
+function pantallaGuia(g) {
+  const editable = g.estado === 'revisar' || g.estado === 'confirmada';
+  const cambios = Object.keys(S.borrador).length > 0;
+  const cascos = g.im_motos.filter(m => valor(m, 'casco')).length;
+  const destino = S.borrador.destino ?? g.destino;
+  let html = mensajeEstado(g);
+  if (g.im_motos.length) html += `
+    <section class="caja"><h2>${esc(g.proveedor)} · ${plural(g.im_motos.length, 'moto', 'motos')} · ${plural(cascos, 'casco', 'cascos')}</h2>
+      <div class="nota">${g.documentos.map(d => `Documento ${esc(d.numero)}${d.fecha ? ' del ' + esc(d.fecha.split('-').reverse().join('/')) : ''}`).join('<br>')}</div>
+      <div class="campo" style="margin-top:12px"><label for="gdestino">Tienda que recibió las motos</label>
+        ${editable ? `<select id="gdestino" onchange="S.borrador.destino=this.value;pintar()">${opcionesDestino(destino)}</select>` : `<b>${esc(g.destino)}</b>`}</div>
+      <div class="nota">Entran por La Roca Motors #1 en consigna${destino === DESTINOS[0] ? ' y se quedan ahí.' : destino ? ' y se trasladan a ' + esc(destino) + '.' : '.'}${g.comentario ? '<br>Comentario: ' + esc(g.comentario) : ''}</div>
+    </section>
+    <section class="caja">${g.im_motos.map(m => tarjetaMoto(m, editable)).join('')}</section>`;
+  if (S.error) html += `<div class="error" role="alert" style="margin:0 12px 10px">${esc(S.error)}</div>`;
+  const b = [], dis = S.ocupado ? 'disabled' : '';
+  if (editable && g.im_motos.length && (g.estado === 'revisar' || cambios)) b.push(`<button class="btn" ${dis} onclick="guardar()">${S.ocupado || 'Confirmar datos'}</button>`);
+  if (g.estado === 'confirmada' && S.autoriza && !cambios) b.push(`<button class="btn verde" ${dis} onclick="accion('autorizar')">${S.ocupado || 'Autorizar ingreso al ERP'}</button>`);
+  if (g.estado === 'autorizada' && S.autoriza) b.push(`<button class="btn sec" ${dis} onclick="accion('quitar_autorizacion')">Quitar autorización</button>`);
+  if (g.archivos.length) b.push(`<button class="btn sec" ${dis} onclick="verArchivo()">Ver guía original</button>`);
+  if (['leyendo', 'error', 'revisar', 'confirmada'].includes(g.estado) && (S.autoriza || g.creado_por === SESION.codigo))
+    b.push(`<button class="btn rojo ${S.armado ? 'armado' : ''}" ${dis} onclick="anular()">${S.armado ? 'Toque otra vez para anular' : 'Anular'}</button>`);
+  return html + `<div class="acciones">${b.join('')}</div>`;
+}
+
+const valor = (m, c) => (S.borrador.motos && S.borrador.motos[m.id] && S.borrador.motos[m.id][c]) ?? m[c];
+
+function tarjetaMoto(m, editable) {
+  const abierto = editable && S.editando[m.id];
+  const enDuda = c => m.dudas.some(d => d.toLowerCase().includes(c === 'anio' ? 'año' : c));
+  return `<div class="moto"><div class="t"><div>
+      <div class="serie">${esc(valor(m, 'chasis') || 'Sin chasis')}</div>
+      <div class="nota">Motor <span class="serie" style="font-size:13px">${esc(valor(m, 'motor') || '—')}</span><br>${esc([valor(m, 'marca'), valor(m, 'modelo'), valor(m, 'color'), valor(m, 'anio')].filter(Boolean).join(' · '))}<br>${valor(m, 'casco') ? 'Con casco' : 'Sin casco'}${m.codigo_erp ? ' · ' + esc(m.codigo_erp) : ''}</div>
+    </div>${editable ? `<button class="mini" onclick="S.editando['${m.id}']=${!abierto};pintar()">${abierto ? 'Cerrar' : 'Corregir'}</button>` : ''}</div>
+    ${m.dudas.length ? `<div class="dudas">${m.dudas.map(esc).join('<br>')}</div>` : ''}
+    ${abierto ? `<div class="edit">${CAMPOS.map(([c, n, s]) => `<div class="campo ${s ? 'todo' : ''}"><label for="${c}-${m.id}">${n}</label><input id="${c}-${m.id}" class="${s ? 'serie' : ''} ${enDuda(c) ? 'mal' : ''}" value="${esc(valor(m, c))}" autocapitalize="characters" autocomplete="off" oninput="cambiar('${m.id}','${c}',this.value)" onchange="pintar()"></div>`).join('')}
+      <label class="check"><input type="checkbox" ${valor(m, 'casco') ? 'checked' : ''} onchange="cambiar('${m.id}','casco',this.checked);pintar()"> Trae casco</label></div>` : ''}
+  </div>`;
+}
+
+// ── ACCIONES ──
+function cambiar(id, campo, v) {
+  S.borrador.motos = S.borrador.motos || {};
+  (S.borrador.motos[id] = S.borrador.motos[id] || {})[campo] = v;
+}
+function limpiar() { S.editando = {}; S.borrador = {}; S.error = ''; S.armado = false; }
+function abrir(id) {
+  limpiar(); S.abierta = id;
+  const g = guiaAbierta();
+  if (g && g.estado === 'revisar') g.im_motos.forEach(m => { if (m.dudas.length) S.editando[m.id] = true; });
+  pintar(); scrollTo(0, 0);
+}
+function cerrar() { limpiar(); S.abierta = null; pintar(); refrescar(); }
+async function refrescar() { await cargar(); if (!S.abierta) pintarLista(); else pintar(); }
+// No repinta el formulario: la persona puede estar llenándolo
+function pintarLista() {
+  const s = document.querySelectorAll('#contenido .caja')[1];
+  if (s) s.innerHTML = '<h2>Guías</h2>' + listaGuias();
+}
+
+function elegir(files) {
+  const l = [...files]; S.error = '';
+  if (!l.length) return;
+  if (l.length > 20) S.error = 'Suba un máximo de 20 fotos.';
+  else S.archivos = l;
+  pintar();
+}
+
+const aBase64 = blob => new Promise((si, no) => { const r = new FileReader(); r.onload = () => si(r.result.split(',')[1]); r.onerror = () => no(new Error('No se pudo leer el archivo.')); r.readAsDataURL(blob); });
+
+// Las fotos se reducen, pero con tamaño suficiente para leer los números de serie
+async function preparar(f) {
+  if (f.type === 'application/pdf') return { nombre: f.name, tipo: f.type, base64: await aBase64(f) };
+  let bmp;
+  try { bmp = await createImageBitmap(f); } catch (e) { throw new Error('No se pudo abrir ' + f.name + '. Use PDF o JPG.'); }
+  const k = Math.min(1, 2200 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .88));
+  return { nombre: f.name, tipo: 'image/jpeg', base64: await aBase64(blob) };
+}
+
+async function conEspera(texto, fn) {
+  if (S.ocupado) return;
+  S.ocupado = texto; S.error = ''; S.armado = false; pintar();
+  try { await fn(); } catch (e) { S.error = e.message; }
+  S.ocupado = ''; pintar();
+}
+
+function subir() {
+  if (!S.destino) { S.error = 'Elija la tienda que recibió las motos.'; return pintar(); }
+  if (!S.archivos.length) { S.error = 'Elija el PDF o las fotos de la guía.'; return pintar(); }
+  conEspera('Subiendo…', async () => {
+    const archivos = [];
+    for (const f of S.archivos) archivos.push(await preparar(f));
+    if (archivos.reduce((s, a) => s + a.base64.length, 0) > 20 * 1024 * 1024) throw new Error('El archivo es muy pesado (máximo 15 MB).');
+    const { id } = await api('subir', { proveedor: S.proveedor, destino: S.destino, comentario: S.comentario, archivos });
+    S.archivos = []; S.comentario = ''; S.destino = '';
+    await cargar(); abrir(id);
+  });
+}
+
+function reemplazar(g) { S.guias = S.guias.map(x => x.id === g.id ? g : x); }
+
+function guardar() {
+  const g = guiaAbierta();
+  conEspera('Guardando…', async () => {
+    const motos = Object.entries(S.borrador.motos || {}).map(([id, c]) => ({ id, ...c }));
+    const d = await api('guardar', { id: g.id, destino: S.borrador.destino ?? g.destino, comentario: g.comentario, motos });
+    reemplazar(d.guia); abrir(g.id);
+    if (d.guia.estado === 'revisar') S.error = 'Todavía hay datos que no cuadran. Revise lo que está en rojo.';
+  });
+}
+function accion(nombre) {
+  const g = guiaAbierta();
+  conEspera('Guardando…', async () => {
+    try { reemplazar((await api(nombre, { id: g.id, version: g.actualizado_en })).guia); }
+    catch (e) { await cargar(); throw e; }
+  });
+}
+function anular() {
+  if (!S.armado) { S.armado = true; return pintar(); }
+  const g = guiaAbierta();
+  conEspera('Anulando…', async () => { await api('anular', { id: g.id }); limpiar(); S.abierta = null; await cargar(); });
+}
+async function verArchivo() {
+  const g = guiaAbierta(), v = window.open('', '_blank');   // se abre ya, para que el navegador no la bloquee
+  try {
+    const { urls } = await api('archivo', { id: g.id });
+    if (!v) throw new Error('El navegador bloqueó la ventana. Permita ventanas emergentes.');
+    if (urls.length === 1) v.location = urls[0];
+    else v.document.body.innerHTML = urls.map(u => `<img src="${esc(u)}" style="width:100%">`).join('');
+  } catch (e) { if (v) v.close(); S.error = e.message; pintar(); }
+}
+
+// Mientras haya guías leyéndose, se consulta cada minuto
+setInterval(async () => {
+  if (document.hidden || S.ocupado || !(S.guias || []).some(g => g.estado === 'leyendo')) return;
+  const antes = guiaAbierta();
+  await cargar();
+  if (!S.abierta) return pintarLista();
+  const ahora = guiaAbierta();
+  if (antes && ahora && antes.estado !== ahora.estado) abrir(S.abierta);
+}, 60000);
+
+if (SESION) { pintar(); refrescar(); }
+</script>
+</body>
+</html>

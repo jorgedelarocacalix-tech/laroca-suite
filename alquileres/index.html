@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alquileres · La Roca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+:root{--azul:#2F62D9;--azul2:#1D3F9A;--tinta:#141D38;--gris:#5D6680;--linea:#DFE4F0;--fondo:#F3F5FB;--rojo:#B23A30;--verde:#2F7D3B;--ambar:#96610B}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+body{font:14px/1.45 'IBM Plex Sans','Segoe UI',system-ui,sans-serif;background:var(--fondo);color:var(--tinta);min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #8FB0FF;outline-offset:2px}
+svg{width:16px;height:16px;flex:none}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+aside{background:linear-gradient(180deg,#3A6FEA,#2449B4 75%);color:#fff;padding:18px 12px}
+.menu{position:sticky;top:18px;display:grid;gap:3px}
+.marca{display:flex;gap:10px;align-items:center;font-weight:700;line-height:1.2;padding:0 6px 12px}
+.marca i{font-style:normal;background:#58B4F5;color:#0F2250;border-radius:9px;width:36px;height:36px;display:grid;place-items:center;flex:none}
+.menu button,.menu a{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:#fff;text-align:left;text-decoration:none;padding:9px 10px;border-radius:9px;min-height:38px}
+.menu button:hover,.menu a:hover{background:#ffffff1a}
+.menu [aria-current=page]{background:#ffffff38;font-weight:600;box-shadow:-15px 0 0 -11px #F6C945}
+.grupo{background:#ffffff12;border-radius:11px;padding:4px;margin:6px 0}
+.grupo p{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;padding:8px 7px}
+.grupo button{padding-left:16px}
+header{background:linear-gradient(100deg,#3565DC,#1E3B8F);color:#fff;padding:14px 24px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1160px;margin:auto}
+.der{display:flex;gap:8px;align-items:center}
+h1{font-size:19px}.sub{font-size:13px;opacity:.92}.sub::first-letter{text-transform:uppercase}
+.volver,.campana{color:#fff;background:#ffffff1f;text-decoration:none;border:1px solid #ffffff4d;border-radius:9px;padding:0 13px;min-height:38px;font-weight:600;white-space:nowrap;display:inline-flex;align-items:center;position:relative}
+.campana{padding:0 11px}.campana em{position:absolute;top:-6px;right:-6px;background:#C73A2E;border-radius:99px;font-style:normal;font-size:12px;line-height:18px;min-width:18px;text-align:center;padding:0 4px}
+.rol{background:#ffffff26;border-radius:99px;padding:4px 11px;font-size:13px;font-weight:600}
+main{max-width:1160px;margin:auto;padding:16px 20px 60px}
+.barra{display:flex;gap:10px;margin-bottom:14px;align-items:center}
+.tabs{flex:1;display:flex;gap:4px;background:#fff;border:1px solid var(--linea);border-radius:11px;padding:4px;overflow-x:auto}
+.tabs button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:9px 14px;border-radius:8px;font-weight:600;color:var(--gris);white-space:nowrap}
+.tabs button[aria-selected=true]{background:var(--tinta);color:#fff}
+.b{border:1px solid var(--linea);background:#fff;border-radius:9px;padding:10px 14px;font-weight:600;min-height:42px;text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:7px}
+.b.pri{background:var(--azul);border-color:var(--azul);color:#fff}
+.b.cob{background:linear-gradient(180deg,#43924B,#327D3C);border-color:#327D3C;color:#fff;flex:1}
+.b.mal{color:var(--rojo);border-color:#E3BDB9}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:13px 15px;min-width:0}
+.kpi span,.kpi small{display:block;font-size:13px;color:var(--gris)}
+.kpi b{font-size:23px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi{position:relative}.kpi b small,.kpi b sup{display:inline;font-size:13px;color:inherit;font-weight:600}.kpi b sup{vertical-align:super;line-height:0;margin-right:2px}
+.kpi .ic{position:absolute;top:11px;right:11px;width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#EAF0FE;color:var(--azul)}.kpi .ic.r{background:#FBE5E2;color:var(--rojo)}.kpi .ic.a{background:#FFF0D4;color:var(--ambar)}
+.kpi.neg b{color:var(--rojo)}.kpi.osc{background:var(--tinta);color:#fff}.kpi.osc span,.kpi.osc small{color:#C9D2EA}
+.filtros{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.filtros .tabs{flex:none;background:#E7EBF6;max-width:100%}
+.filtros .tabs button[aria-selected=true]{background:#fff;color:var(--tinta)}
+.filtros input{flex:1;min-width:210px}
+input,select,textarea{border:1px solid #C8D0E2;border-radius:9px;padding:10px 12px;background:#fff;width:100%;font-size:16px;min-height:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--linea);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:11px;min-width:0}
+#tarjetas .card,.card.t{border-left:4px solid #3E9148}#tarjetas .card.r,.card.t.r{border-left-color:var(--rojo)}#tarjetas .card.a,.card.t.a{border-left-color:#D08A1D}.card.t.g{border-left-color:#A9B2C8}
+.ava{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.quien{display:flex;gap:10px;align-items:center;flex:1;min-width:0;border:0;background:none;text-align:left;padding:0}
+.quien>span:last-child{min-width:0}.quien .nom,.quien .det{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpago{display:flex;gap:9px;align-items:center;font-size:13px;border-radius:9px;padding:8px 11px;background:#F1F4FA;color:#414A63}.fpago.r{background:#FBE9E7;color:#8E2A21}.fpago.a{background:#FFF0D4;color:#7A4D06}.fpago b{font-size:14px}
+.meta{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:13px;color:var(--gris)}.meta span{display:inline-flex;gap:5px;align-items:center}.meta svg{width:14px;height:14px}
+.b.ico{padding:0;width:42px;color:var(--azul)}.b.ico.wa{color:#23803A}
+.cuenta{background:#B23A30;color:#fff;border-radius:99px;font-size:12px;line-height:18px;min-width:18px;padding:0 5px;text-align:center}
+.rentas{display:none}
+.fila{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.fila>div{min-width:0;overflow-wrap:anywhere}
+.nom{font-weight:700}.det{font-size:13px;color:var(--gris)}
+.est{font-size:13px;font-weight:600;border-radius:99px;padding:3px 10px;white-space:nowrap;background:#E9ECF4;color:#475069}
+.est.p::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.est.r{background:#FBE9E7;color:var(--rojo)}.est.v{background:#E5F4E7;color:var(--verde)}.est.a{background:#FFF0D4;color:var(--ambar)}
+.debe{background:#F1F4FA;border-radius:9px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+.debe b{font-size:18px;font-variant-numeric:tabular-nums}
+.debe.v{background:#E9F5EB}.debe.v b{color:var(--verde)}
+.debe.r{background:#FBEFED}.debe.r b{color:var(--rojo)}
+.acc{display:flex;gap:8px;margin-top:auto;flex-wrap:wrap}
+.lista{background:#fff;border:1px solid var(--linea);border-radius:12px;overflow:hidden}
+.item{padding:12px 14px;border-top:1px solid var(--linea);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.item:first-child{border-top:0}.item>div:first-child{flex:1 1 230px;min-width:0;overflow-wrap:anywhere}
+.item .m{font-weight:700;font-variant-numeric:tabular-nums}
+.anul .m,.anul .nom{text-decoration:line-through;color:var(--gris)}
+.vacio{text-align:center;padding:44px 20px;color:var(--gris);background:#fff;border:1px solid var(--linea);border-radius:12px}
+.vacio .b{margin-top:14px}
+dialog{border:0;border-radius:14px;padding:0;width:min(500px,calc(100vw - 20px));max-height:94vh;margin:auto;color:var(--tinta)}
+dialog::backdrop{background:#0d142bb3}
+dialog form,dialog .cuerpo{padding:18px;display:grid;gap:13px}
+h2{font-size:18px}
+label{display:grid;gap:4px;font-size:13px;font-weight:600;color:#414A63}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:11px}.dos>*{min-width:0}
+fieldset{border:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+fieldset label{display:flex;align-items:center;gap:8px;border:1px solid #C8D0E2;border-radius:9px;padding:10px 12px;font-size:15px}
+fieldset input{width:18px;min-height:18px}
+fieldset label:has(:checked){border-color:var(--azul);background:#EDF2FF}
+.nota{font-size:13px;color:#414A63;background:#F1F4FA;border-radius:9px;padding:10px 12px}
+.err{background:#FBE9E7;color:#8E2A21;border-radius:9px;padding:10px 12px;font-weight:600;font-size:14px}
+.pie{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.rojo{color:var(--rojo)}
+.meses{justify-content:space-between;gap:8px;font-weight:400;font-size:14px;width:100%}.meses span:last-child{color:var(--azul);font-weight:600}
+.pagomes{flex:1 0 100%;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pagomes .det{flex:1 1 170px;min-width:0;overflow-wrap:anywhere}
+dialog .kpi b{font-size:20px}
+#img-recibo{width:100%;border:1px solid var(--linea);border-radius:8px}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--tinta);color:#fff;border-radius:9px;padding:11px 16px;max-width:90vw}
+#impresion{display:none}
+@media(min-width:1000px){.tabs .extra{display:none}}
+@media(max-width:999px){.app{display:block}aside{display:none}}
+@media(max-width:760px){
+ main{padding:12px 12px 60px}header{background:#33708C;padding:20px 16px}h1{font-size:23px}.rol{display:none}
+ .kpis{grid-template-columns:1fr 1fr;gap:9px}.kpi{padding:11px}.kpi b{font-size:18px}.kpi .ic{display:none}
+ .barra{flex-direction:column;align-items:stretch}.tabs button{padding:10px 11px}
+ .grid{grid-template-columns:1fr}
+ .solo-pc{display:none!important}.rentas{display:grid;gap:9px}
+ .rentas button,.rentas .g{border:0;background:#fff;border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;text-align:left;width:100%;box-shadow:0 1px 3px #1a2a5a14}
+ .rentas b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rentas .der2{text-align:right}
+ .rentas span{color:var(--gris);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .punto::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#9AA3B8;margin-right:7px}.punto.r::before{background:#C2453A}.punto.a::before{background:#CF8424}.punto.v::before{background:#46994F}
+ .mescob{background:var(--tinta);color:#fff;border-radius:16px;padding:18px;margin-top:4px}.mescob span{color:#C9D2EA;display:block}.mescob b{font-size:26px}
+}
+@media print{body>*{display:none!important}#impresion{display:block!important}#impresion img{width:100%;max-width:170mm}}
+</style>
+</head>
+<body>
+<div class="app"><aside><nav class="menu" id="menu" aria-label="Menú"></nav></aside><div>
+<header><div class="top"><div><h1 id="titulo">Alquileres</h1><div class="sub" id="fecha"></div></div><div class="der"><button class="campana" id="campana"></button><span class="rol" id="rol"></span><a class="volver" href="/">Salir</a></div></div></header>
+<main>
+  <div class="barra"><div class="tabs" role="tablist" id="tabs"></div><button class="b pri" id="nuevo"></button></div>
+  <div id="vista"><div class="vacio">Cargando…</div></div>
+</main></div></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" hidden></div>
+<div id="impresion"></div>
+<script>
+const API = location.hostname === 'localhost' ? '/api/alquileres' : 'https://larocaarqueos-production.up.railway.app/api/alquileres';
+let SES = null;
+try { SES = JSON.parse(sessionStorage.getItem('suite_sesion')); } catch (e) {}
+if (!SES?.accesos_apps?.alquileres) location.replace('/');
+
+const MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const BANCOS = ['Atlántida','BAC','Banpaís','Banrural','Cuscatlán','Davivienda','Ficohsa','Occidente','Promerica','Otro'];
+const ICO = Object.fromEntries(Object.entries({
+  panel: '<rect x="3" y="3" width="7" height="8"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="15" width="7" height="6"/>',
+  recibo: '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6"/>', contrato: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 12h6M9 16h6"/>',
+  edificio: '<path d="M5 21V3h14v18M3 21h18M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"/>', gente: '<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 5a3.5 3.5 0 0 1 0 6.500M18 14.500c2.500.8 4 2.500 4 5.500"/>',
+  gasto: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3M3 13h18"/>', barras: '<path d="M4 21V11M10 21V4M16 21v-7M21 21H2"/>', llave: '<path d="M14.500 6.500a4.500 4.500 0 0 0-6 6L3 18l3 3 5.500-5.500a4.500 4.500 0 0 0 6-6L14.500 12.500l-3-3z"/>',
+  campana: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>', alerta: '<path d="M12 4 2.500 20h19zM12 10v4M12 17v.5"/>', reloj: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  tel: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>', wa: '<path d="M3 21l1.500-5A9 9 0 1 1 8 19.500zM9 8.500c0 4 2.500 6.500 6.500 6.500l.5-2-2-1-1 1c-1-.5-1.500-1-2-2l1-1-1-2z"/>', apps: '<path d="M15 5l-7 7 7 7"/>', dinero: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.500"/>',
+}).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
+// clave: [pestaña, título, icono, solo en el menú]
+const TABS = { cobrar: ['Cobrar', 'Cobrar renta', 'recibo'], contratos: ['Contratos', 'Contratos', 'contrato'], locales: ['Apartamentos', 'Apartamentos', 'edificio'], inquilinos: ['Inquilinos', 'Inquilinos', 'gente'],
+  gastos: ['Gastos', 'Gastos de apartamentos', 'gasto'], reporte: ['Reporte', 'Reporte de rentas', 'barras'], recibos: ['Recibos', 'Recibos', 'dinero', 1], trabajos: ['Mantenimiento', 'Mantenimiento', 'llave', 1], panel: ['Panel', 'Panel', 'panel', 1] };
+const S = { tab: 'cobrar', filtro: 'todos', fLocal: '', q: '', mes: '', inquilinos: [], pagos: [], gastos: [], trabajos: [], locales: [], tipo: '', hoy: '', usuario: {} };
+const $ = id => document.getElementById(id), dlg = $('dlg');
+
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const r2 = n => Math.round(n * 100) / 100;
+const L = n => (n < 0 ? '−' : '') + 'L ' + Math.abs(Number(n)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dmy = f => String(f || '').slice(0, 10).split('-').reverse().join('/');
+const mesTxt = p => `${MESES[+p.slice(5) - 1]} ${p.slice(0, 4)}`;
+const masMes = (p, n) => { const t = +p.slice(0, 4) * 12 + +p.slice(5) - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+const dias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+const num = p => `A-${String(p.numero).padStart(6, '0')}`;
+const vigentes = () => S.pagos.filter(p => p.estado !== 'ANULADO');
+const suma = (a, f = x => x.monto) => r2(a.reduce((s, x) => s + Number(f(x)), 0));
+const periodoTxt = p => p.meses > 1 ? `${mesTxt(p.periodo)} a ${mesTxt(masMes(p.periodo, p.meses - 1))}` : mesTxt(p.periodo);
+const vence = (per, dia) => `${per}-${String(Math.min(dia, new Date(Date.UTC(+per.slice(0, 4), +per.slice(5), 0)).getUTCDate())).padStart(2, '0')}`;
+
+// Un pago provisional cuenta como pagado, pero se muestra "por confirmar".
+function cuenta(i) {
+  const pagado = {}, renta = {};
+  for (const p of vigentes()) if (p.inquilino_id === i.id) for (let k = 0; k < p.meses; k++) {
+    const m = masMes(p.periodo, k);
+    pagado[m] = (pagado[m] || 0) + p.monto / p.meses;
+    renta[m] = Number(p.renta);
+  }
+  const falta = m => r2((renta[m] ?? Number(i.monto)) - (pagado[m] || 0));
+  const debe = [];
+  let m = i.desde;
+  for (; m <= S.hoy.slice(0, 7); m = masMes(m, 1)) {
+    const v = vence(m, i.dia_pago);
+    if (v < S.hoy && falta(m) > 0.05) debe.push({ mes: m, monto: falta(m), vence: v });
+  }
+  let prox = i.desde;
+  while (falta(prox) <= 0.05) prox = masMes(prox, 1);
+  // Mes por mes, del más nuevo al más viejo: desde el primer mes cobrado o pagado hasta hoy (o lo adelantado).
+  const meses = [], conPago = Object.keys(pagado).sort(), fin = [S.hoy.slice(0, 7), conPago.at(-1) || ''].sort()[1];
+  for (let x = [i.desde, conPago[0] || i.desde].sort()[0]; x <= fin; x = masMes(x, 1)) {
+    if (x < i.desde && !pagado[x]) continue;
+    const f = falta(x), v = vence(x, i.dia_pago), pagos = vigentes().filter(p => p.inquilino_id === i.id && p.periodo <= x && masMes(p.periodo, p.meses - 1) >= x);
+    meses.unshift({ mes: x, falta: f, vence: v, pagos, abono: r2(pagado[x] || 0),
+      est: f <= 0.05 ? pagos.some(p => p.estado === 'PROVISIONAL') ? 'cruce' : 'pagado' : v < S.hoy ? 'debe' : 'porvencer' });
+  }
+  return { meses, pagados: meses.filter(x => x.falta <= 0.05).length, debe, total: suma(debe), atraso: debe.length ? dias(S.hoy, debe[0].vence) : 0,
+    prox, proxMonto: falta(prox), proxVence: vence(prox, i.dia_pago),
+    prov: vigentes().some(p => p.inquilino_id === i.id && p.estado === 'PROVISIONAL') };
+}
+
+async function api(ruta, metodo = 'GET', cuerpo) {
+  const form = cuerpo instanceof FormData;
+  let r;
+  try {
+    r = await fetch(API + ruta, { method: metodo, body: cuerpo && (form ? cuerpo : JSON.stringify(cuerpo)),
+      headers: { 'x-codigo': SES.codigo, 'x-pin': SES.pin, ...(cuerpo && !form ? { 'Content-Type': 'application/json' } : {}) } });
+  } catch (e) { throw new Error('Sin conexión. Revisa el internet e intenta de nuevo.'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'No se pudo completar. Intenta de nuevo.');
+  return d;
+}
+async function cargar() {
+  try { Object.assign(S, await api('/datos')); S.mes ||= S.hoy.slice(0, 7); pintar(); }
+  catch (e) { $('vista').innerHTML = `<div class="vacio">${esc(e.message)}<br><button class="b" onclick="cargar()">Reintentar</button></div>`; }
+}
+let tt;
+function aviso(t) { $('toast').textContent = t; $('toast').hidden = false; clearTimeout(tt); tt = setTimeout(() => $('toast').hidden = true, 3500); }
+
+function pintar() {
+  $('fecha').textContent = new Date(S.hoy + 'T12:00').toLocaleDateString('es-HN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const av = avisos(), movil = matchMedia('(max-width:760px)').matches;
+  $('titulo').textContent = movil && S.tab === 'cobrar' ? 'Rentas del mes' : TABS[S.tab][1];
+  if (movil && S.tab === 'cobrar') $('fecha').textContent = `${S.inquilinos.filter(i => i.activo).length} unidades`;
+  $('campana').innerHTML = ICO.campana + (av.length ? `<em>${av.length}</em>` : ''); $('campana').setAttribute('aria-label', `Avisos: ${av.length}`); $('campana').onclick = () => ir('panel');
+  $('rol').textContent = S.usuario.puede_confirmar ? 'Administrador' : S.usuario.nombre;
+  const m = k => `<button ${S.tab === k ? 'aria-current="page"' : ''} onclick="ir('${k}')">${ICO[TABS[k][2]]}${TABS[k][1]}</button>`;
+  $('menu').innerHTML = `<div class="marca"><i>LR</i>Corporación La Roca</div>${m('panel')}
+    <div class="grupo"><p>${ICO.edificio}RENTAS</p>${['cobrar', 'contratos', 'locales', 'inquilinos', 'gastos', 'reporte'].map(m).join('')}</div>
+    <div class="grupo"><p>${ICO.gasto}OFICINA</p>${['recibos', 'trabajos'].map(m).join('')}</div><a href="/">${ICO.apps}Volver a las apps</a>`;
+  $('tabs').innerHTML = Object.entries(TABS).map(([k, t]) => `<button role="tab" class="${t[3] ? 'extra' : ''}" aria-selected="${S.tab === k}" onclick="ir('${k}')">${ICO[t[2]]}${t[0]}</button>`).join('');
+  const [txt, fn] = { locales: ['+ Nuevo apartamento', formLocal], gastos: ['+ Nuevo gasto', formGasto], trabajos: ['+ Anotar trabajo', formTrabajo] }[S.tab] || ['+ Nuevo contrato', formInquilino];
+  $('nuevo').textContent = txt; $('nuevo').onclick = () => fn();
+  $('vista').innerHTML = { panel: vPanel, contratos: vContratos, locales: vLocales, cobrar: vCobrar, recibos: vRecibos, inquilinos: vInquilinos, trabajos: vTrabajos, gastos: vGastos, reporte: vReporte }[S.tab]();
+  if (S.tab === 'cobrar') tarjetas();
+}
+const ir = k => { S.tab = k; pintar(); scrollTo(0, 0); };
+const kpi = (t, v, s, c = '', ic = '', tono = '') => `<div class="kpi ${c}">${ic && `<div class="ic ${tono}">${ICO[ic]}</div>`}<span>${t}</span><b>${String(v).replace(/^(−?)L ([\d,]+)(\.\d\d)$/, '<sup>$1L</sup>$2<small>$3</small>')}</b><small>${s}</small></div>`;
+const ctr = i => i.numero ? `AL-${String(i.numero).padStart(4, '0')}` : 'Contrato';
+const PASTEL = [['#DDF3EA', '#1F6B4C'], ['#FBE1EC', '#A02A62'], ['#E7E0FB', '#5A3CA6'], ['#FFEBCF', '#8A5A0C'], ['#DCEBFD', '#1F559C'], ['#E3F0D5', '#4A6B1C']];
+function avatar(n) { const p = n.trim().split(/\s+/), c = PASTEL[[...n].reduce((a, x) => a + x.charCodeAt(0), 0) % PASTEL.length]; return `<span class="ava" style="background:${c[0]};color:${c[1]}" aria-hidden="true">${esc((p[0][0] + (p[1]?.[0] || '')).toUpperCase())}</span>`; }
+const quien = i => `<button class="quien" onclick="ficha('${i.id}')">${avatar(i.nombre)}<span><span class="nom">${esc(i.nombre)}</span><span class="det">${esc(i.local)}</span></span></button>`;
+
+// Lo que hay que atender hoy: sale en la campana y en el Panel.
+function avisos() {
+  const a = [];
+  for (const i of S.inquilinos.filter(i => i.activo)) {
+    const c = cuenta(i), d = i.contrato_fin ? dias(i.contrato_fin, S.hoy) : 99;
+    if (c.total) a.push(['r', 'alerta', `${i.local} · ${i.nombre}`, `Pendiente de pago desde el ${dmy(c.debe[0].vence)} · debe ${c.debe.map(x => MESES[+x.mes.slice(5) - 1]).join(', ')} · ${L(c.total)}`, `ficha('${i.id}')`]);
+    else { const f = dias(c.proxVence, S.hoy); if (f <= 7) a.push(['a', 'reloj', `${i.local} · ${i.nombre}`, `${f ? `Le toca pagar en ${hace(f)}` : 'Le toca pagar hoy'}, el ${dmy(c.proxVence)} · ${L(c.proxMonto)}`, `ficha('${i.id}')`]); }
+    if (d <= 60) a.push([d < 0 ? 'r' : 'a', 'contrato', `${i.local} · ${i.nombre}`, contratoTxt(i), `ficha('${i.id}')`]);
+  }
+  for (const p of S.pagos.filter(p => p.estado === 'PROVISIONAL')) a.push(['a', 'dinero', `${p.local} · ${p.inquilino_nombre}`, `Transferencia de ${L(p.monto)} esperando cruce con el banco`, `verRecibo('${p.id}')`]);
+  for (const t of trabajosOk().filter(t => !t.fecha_hecho && t.fecha_programada && t.fecha_programada < S.hoy)) a.push(['r', 'llave', `${TIPO[t.tipo]} · ${t.local}`, `${t.descripcion} · ${estTrabajo(t)[1]}`, `ir('trabajos')`]);
+  return a.sort((x, y) => (y[0] === 'r') - (x[0] === 'r'));
+}
+function vPanel() {
+  const ls = todosLocales(), oc = ls.filter(l => inquilinoDe(l.nombre)).length, act = S.inquilinos.filter(i => i.activo), deuda = suma(act.map(cuenta), c => c.total), av = avisos();
+  return `<div class="kpis">${kpi('Cobrado este mes', L(suma(vigentes().filter(p => p.fecha_pago.startsWith(S.hoy.slice(0, 7))))), mesTxt(S.hoy.slice(0, 7)), 'osc')}${kpi('Por cobrar (vencido)', L(deuda), 'De todos los inquilinos', deuda ? 'neg' : '', 'alerta', 'r')}${kpi('Apartamentos ocupados', `${oc} de ${ls.length}`, `${ls.length - oc} disponible(s)`, '', 'edificio')}${kpi('Trabajos pendientes', trabajosOk().filter(t => !t.fecha_hecho).length, 'Reclamos y reparaciones', '', 'llave', 'a')}</div>
+   <h2 style="margin:4px 0 10px">Por atender</h2>${av.length ? `<div class="lista">${av.map(([t, ic, a, b, f]) => `<div class="item"><div class="fila" style="justify-content:flex-start;align-items:center"><span class="est ${t}" style="padding:7px;border-radius:9px;display:grid">${ICO[ic]}</span><div><div class="nom">${esc(a)}</div><div class="det">${esc(b)}</div></div></div><button class="b" onclick="${f}">Ver</button></div>`).join('')}</div>` : vacio('No hay nada pendiente por atender.')}`;
+}
+function vContratos() {
+  const l = [...S.inquilinos].sort((a, b) => b.activo - a.activo || (a.contrato_fin || '9').localeCompare(b.contrato_fin || '9')), act = l.filter(i => i.activo);
+  if (!l.length) return vacio('Todavía no hay contratos.', '<button class="b pri" onclick="formInquilino()">+ Nuevo contrato</button>');
+  return `<div class="kpis">${kpi('Contratos activos', act.length, L(suma(act)) + ' al mes', '', 'contrato')}${kpi('Vencen en 60 días o menos', act.filter(i => i.contrato_fin && dias(i.contrato_fin, S.hoy) <= 60).length, 'Incluye los ya vencidos', '', 'reloj', 'a')}${kpi('Depósitos en garantía', L(suma(act, i => i.deposito)), 'No se cuentan como alquiler', '', 'dinero')}${kpi('Contratos sin subir', act.filter(i => !i.contrato_path).length, 'Falta el PDF o la foto', '', 'alerta', 'r')}</div>
+   <div class="lista">${l.map(i => { const d = i.contrato_fin ? dias(i.contrato_fin, S.hoy) : null; return `<div class="item"><div class="fila" style="align-items:center">${quien(i)}</div><div class="det" style="flex:1 1 190px">${ctr(i)} · ${L(i.monto)}/mes<br>Depósito: ${Number(i.deposito) ? L(i.deposito) : 'no dejó'}</div>
+    <span class="est ${!i.activo || d === null ? '' : d < 0 ? 'r' : d <= 60 ? 'a' : 'v'}">${!i.activo ? 'Terminado' : d === null ? 'Sin fecha de fin' : contratoTxt(i).replace('Contrato ', '').replace(/^./, x => x.toUpperCase())}</span>
+    ${i.contrato_path ? `<button class="b" onclick="abrirArchivo('/inquilinos/${i.id}/contrato')">Ver contrato</button>` : `<button class="b" onclick="formInquilino('${i.id}')">Subir contrato</button>`}<button class="b" onclick="formInquilino('${i.id}')">Editar</button></div>`; }).join('')}</div>`;
+}
+const vacio = (t, b = '') => `<div class="vacio">${t}${b && '<br>' + b}</div>`;
+
+// Los apartamentos se unen por nombre con inquilinos, trabajos y gastos.
+const localDe = n => S.locales.find(l => mismo(l.nombre, n));
+const inquilinoDe = n => S.inquilinos.find(i => i.activo && mismo(i.local, n));
+function todosLocales() { // incluye los que un inquilino ya usa aunque nadie los haya registrado
+  const extra = [...new Set(S.inquilinos.filter(i => i.activo && !localDe(i.local)).map(i => i.local))].map(nombre => ({ nombre }));
+  return [...S.locales, ...extra].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+}
+// Alerta de pago: rojo = ya pasó su fecha, ámbar = le toca en 7 días o menos, verde = pagado.
+const hace = n => n === 1 ? '1 día' : `${n} días`;
+function estPago(c) {
+  const falta = dias(c.proxVence, S.hoy);
+  return c.total ? ['r', `Pendiente · ${hace(c.atraso)}`] : falta <= 7 ? ['a', falta ? `Paga en ${hace(falta)}` : 'Paga hoy'] : c.prov ? ['a', 'Por cruzar'] : ['v', 'Al día'];
+}
+function fechaPago(c) {
+  const f = c.total ? c.debe[0].vence : c.proxVence, d = dias(f, S.hoy);
+  return `<div class="fpago ${c.total ? 'r' : d <= 7 ? 'a' : ''}">${ICO[c.total ? 'alerta' : 'reloj']}<span>${c.total ? 'Tenía que pagar el' : 'Próximo pago:'} <b>${dmy(f)}</b><br>${c.total ? `Hace ${hace(-d)} que está pendiente` : d ? `Faltan ${hace(d)}` : 'Es hoy'}</span></div>`;
+}
+function vLocales() {
+  const ls = todosLocales();
+  if (!ls.length) return vacio('Agrega tus apartamentos y locales. Después le pones inquilino a cada uno.', '<button class="b pri" onclick="formLocal()">+ Nuevo apartamento</button>');
+  const oc = ls.filter(l => inquilinoDe(l.nombre)), li = ls.length - oc.length;
+  const ver = ls.filter(l => !S.fLocal || (S.fLocal === 'libres') === !inquilinoDe(l.nombre));
+  return `<div class="kpis">${kpi('Apartamentos y locales', ls.length, 'En total')}${kpi('Ocupados', oc.length, 'Con inquilino')}${kpi('Disponibles', li, li ? 'Sin inquilino' : 'Todo alquilado')}${kpi('Alquiler al mes', L(suma(oc, l => inquilinoDe(l.nombre).monto)), 'De los ocupados')}</div>
+   <div class="filtros"><div class="tabs">${[['', 'Todos'], ['ocupados', 'Ocupados'], ['libres', 'Disponibles']].map(([k, t]) => `<button aria-selected="${S.fLocal === k}" onclick="S.fLocal='${k}';pintar()">${t}</button>`).join('')}</div></div>
+   ${ver.length ? `<div class="grid">${ver.map(tarjetaLocal).join('')}</div>` : vacio(S.fLocal === 'libres' ? 'No hay apartamentos disponibles.' : 'No hay apartamentos ocupados.')}`;
+}
+const resumenMeses = (i, c) => `<button class="b meses" onclick="ficha('${i.id}')"><span><b>${c.pagados}</b> pagados · <b class="${c.debe.length ? 'rojo' : ''}">${c.debe.length}</b> pendientes</span><span>Ver meses</span></button>`;
+function itemMes(i, x) {
+  const e = { pagado: ['v', 'Pagado'], cruce: ['a', 'Pagado, esperando cruce'], debe: ['r', `Pendiente desde ${dmy(x.vence)}`], porvencer: ['a', `Paga el ${dmy(x.vence)}`] }[x.est];
+  const t = x.pagos.map(p => `<div class="pagomes"><div class="det">${num(p)} · ${dmy(p.fecha_pago)} · ${L(p.monto)}${p.meses > 1 ? ` por ${p.meses} meses` : ''}<br>${p.metodo === 'EFECTIVO' ? 'Efectivo' : `${esc(p.banco)} · ref. ${esc(p.referencia)}${p.cruce_fecha ? ' · cruzado' : ''}`}</div>
+    ${p.comprobante_path ? `<button class="b" onclick="abrirArchivo('/pagos/${p.id}/comprobante')">Ver transferencia</button>` : ''}<button class="b" onclick="verRecibo('${p.id}')">Recibo</button></div>`).join('');
+  return `<div class="item"><div><div class="nom" style="text-transform:capitalize">${mesTxt(x.mes)}</div>${x.falta > 0.05 && x.abono ? `<div class="det">Abonó ${L(x.abono)}</div>` : ''}</div><span class="est ${e[0]}">${e[1]}</span>${x.falta > 0.05 ? `<span class="m ${x.est === 'debe' ? 'rojo' : ''}">${L(x.falta)}</span>` : ''}${t}</div>`;
+}
+function vMeses(i) {
+  const c = cuenta(i), p = c.meses.filter(x => x.falta > 0.05).reverse(), g = c.meses.filter(x => x.falta <= 0.05);
+  return `${i.activo ? fechaPago(c) : ''}<div class="dos">${kpi('Meses pagados', c.pagados, c.prov ? 'Incluye transferencias esperando cruce' : g.length ? `Último: ${mesTxt(g[0].mes)}` : 'Ninguno todavía')}${kpi('Meses pendientes', c.debe.length, c.total ? `Debe ${L(c.total)}` : 'No debe nada', c.total ? 'neg' : '')}</div>
+   ${p.length ? `<h2>Por pagar</h2><div class="lista">${p.map(x => itemMes(i, x)).join('')}</div>` : ''}${i.activo && c.total ? `<button class="b cob" onclick="formPago('${i.id}')">Cobrar</button>` : ''}
+   <h2>Pagados</h2>${g.length ? `<div class="lista">${g.map(x => itemMes(i, x)).join('')}</div>` : '<p class="det">Todavía no hay meses pagados.</p>'}`;
+}
+function tarjetaLocal(l) {
+  const i = inquilinoDe(l.nombre), c = i && cuenta(i), e = i ? estPago(c) : ['', 'Disponible'], n = pendDe(l.nombre).length, k = todosLocales().findIndex(x => x.nombre === l.nombre);
+  return `<article class="card t ${e[0] || 'g'}"><div class="fila"><div><div class="nom" style="font-size:17px">${esc(l.nombre)}</div><div class="det">${i ? esc(i.nombre) : 'Sin inquilino'}</div></div><span class="est ${e[0]}">${e[1]}</span></div>
+   <div class="debe ${c?.total ? 'r' : ''}"><span>${i ? c.total ? 'Debe' : 'Alquiler al mes' : 'Se alquila en'}</span><b>${i ? L(c.total || i.monto) : Number(l.renta) ? L(l.renta) : 'Sin precio'}</b></div>${i ? fechaPago(c) : ''}
+   <div class="det">Luz: ${esc(l.clave_luz) || 'falta la clave'}<br>Agua: ${esc(l.clave_agua) || 'falta la clave'}${n ? `<br><b>${n} trabajo(s) pendiente(s)</b>` : ''}</div>${i ? resumenMeses(i, c) : ''}
+   <div class="acc">${i ? `<button class="b cob" onclick="formPago('${i.id}')">Cobrar</button><button class="b" onclick="ficha('${i.id}')">Ver ficha</button>` : `<button class="b pri" style="flex:1" onclick="formInquilino(undefined, todosLocales()[${k}].nombre)">Poner inquilino</button>`}<button class="b" onclick="formLocal(todosLocales()[${k}])">Editar</button></div></article>`;
+}
+function formLocal(l = {}) {
+  const v = k => esc(l[k] ?? '');
+  abrir(`<form><h2>${l.nombre ? 'Editar apartamento' : 'Nuevo apartamento'}</h2>
+   <label>Nombre o número<input name="nombre" required placeholder="Apartamento 3" value="${v('nombre')}" ${l.nombre && !l.id ? 'readonly' : ''}></label>
+   <label>Alquiler al mes (L)<input name="renta" inputmode="decimal" placeholder="0.00" value="${Number(l.renta) ? v('renta') : ''}"></label>
+   <div class="dos"><label>Clave de luz<input name="clave_luz" autocomplete="off" value="${v('clave_luz')}"></label><label>Clave de agua<input name="clave_agua" autocomplete="off" value="${v('clave_agua')}"></label></div>
+   <label>Notas<textarea name="notas" rows="2" placeholder="Cuartos, baños, estacionamiento…">${v('notas')}</textarea></label>${pie('Guardar')}</form>`, async d => {
+    if (todosLocales().some(x => mismo(x.nombre, d.nombre) && !mismo(x.nombre, l.nombre || ''))) throw new Error('Ya hay un apartamento con ese nombre.');
+    await api('/locales' + (l.id ? '/' + l.id : ''), l.id ? 'PATCH' : 'POST', d);
+    dlg.close(); aviso('Apartamento guardado'); S.tab = 'locales'; await cargar();
+  });
+}
+function vCobrar() {
+  const act = S.inquilinos.filter(i => i.activo);
+  if (!act.length) return vacio('Todavía no hay inquilinos. Agrega el primero para empezar a cobrar.', '<button class="b pri" onclick="formInquilino()">+ Nuevo contrato</button>');
+  const cs = act.map(cuenta), at = cs.filter(c => c.total > 0);
+  const sem = cs.filter(c => { const d = dias(c.proxVence, S.hoy); return d >= 0 && d <= 7; });
+  const hoy = vigentes().filter(p => p.fecha_pago === S.hoy);
+  const mesA = S.hoy.slice(0, 7);
+  const filas = act.map(i => [i, cuenta(i)]).sort((a, b) => b[1].atraso - a[1].atraso || a[1].proxVence.localeCompare(b[1].proxVence));
+  const movil = filas.map(([i, c]) => {
+    const f = dias(c.proxVence, S.hoy), e = c.total ? ['r', hace(c.atraso)] : f <= 7 ? ['a', f ? `En ${hace(f)}` : 'Hoy'] : c.prov ? ['a', 'Por cruzar'] : c.prox > mesA ? ['v', 'Pagó'] : ['', `En ${hace(f)}`];
+    const cv = i.contrato_fin && dias(i.contrato_fin, S.hoy) <= 60;
+    return `<button onclick="ficha('${i.id}')"><b>${esc(i.local)} · ${esc(i.nombre)}</b><span class="punto ${e[0]} der2">${e[1]}</span><span>${c.total ? `Debía pagar el ${dmy(c.debe[0].vence)}` : `Paga el ${dmy(c.proxVence)}`}${cv ? ' · ' + contratoTxt(i) : ''}</span><b class="der2">${L(c.total || (c.prox > mesA ? i.monto : c.proxMonto))}</b></button>`;
+  }).join('') + gastosOk().filter(g => g.fecha.startsWith(mesA)).map(g => `<div class="g"><b>${esc(g.local)}</b><span class="punto der2">Gasto</span><span>${esc(g.concepto)}</span><b class="der2">${L(-g.monto)}</b></div>`).join('');
+  return `<div class="rentas">${movil}<div class="mescob"><span>Cobrado este mes</span><b>${L(suma(vigentes().filter(p => p.fecha_pago.startsWith(mesA))))}</b></div></div>
+   <div class="solo-pc"><div class="kpis">
+    ${kpi('Cobrado hoy', L(suma(hoy)), `${hoy.length} recibo(s)`, '', 'dinero')}
+    ${kpi('Por cobrar (vencido)', L(suma(at, c => c.total)), `${at.length} inquilino(s) atrasado(s)`, at.length ? 'neg' : '', 'alerta', 'r')}
+    ${kpi('Pagan esta semana', sem.length, L(suma(sem, c => c.proxMonto)), '', 'reloj', 'a')}</div>
+   <div class="filtros"><div class="tabs">${[['deben', 'Deben'], ['atrasados', 'Atrasados'], ['todos', 'Todos']].map(([k, t]) => `<button aria-selected="${S.filtro === k}" onclick="S.filtro='${k}';pintar()">${t}${k === 'atrasados' && at.length ? `<span class="cuenta">${at.length}</span>` : ''}</button>`).join('')}</div>
+   <input type="search" aria-label="Buscar" placeholder="Buscar inquilino, apartamento o contrato" value="${esc(S.q)}" oninput="S.q=this.value;tarjetas()"></div>
+   <div class="grid" id="tarjetas"></div></div>`;
+}
+function tarjetas() {
+  if (!$('tarjetas')) return;
+  const q = S.q.trim().toLowerCase();
+  const l = S.inquilinos.filter(i => i.activo && `${i.nombre} ${i.local} ${ctr(i)}`.toLowerCase().includes(q)).map(i => [i, cuenta(i)])
+    .filter(([, c]) => { return q || S.filtro === 'todos' || (S.filtro === 'atrasados' ? c.total > 0 : c.total > 0 || c.prox <= S.hoy.slice(0, 7)); })
+    .sort((a, b) => b[1].atraso - a[1].atraso);
+  $('tarjetas').innerHTML = l.map(([i, c]) => tarjeta(i, c)).join('') ||
+    `<div class="vacio" style="grid-column:1/-1">${q ? 'Nadie coincide con esa búsqueda.' : S.filtro === 'deben' ? 'Todos pagaron este mes.' : 'Nadie está atrasado.'}</div>`;
+}
+function contratoTxt(i) {
+  if (!i.contrato_fin) return '';
+  const d = dias(i.contrato_fin, S.hoy);
+  return d < 0 ? `Contrato venció el ${dmy(i.contrato_fin)}` : d <= 60 ? `Contrato vence en ${d} día(s)` : `Contrato hasta ${dmy(i.contrato_fin)}`;
+}
+function tarjeta(i, c) {
+  const e = estPago(c), n = pendDe(i.local).length;
+  return `<article class="card ${e[0]}"><div class="fila" style="align-items:center">${quien(i)}<span class="est p ${e[0]}">${e[1]}</span></div>
+   <div class="debe ${c.total ? 'r' : 'v'}"><span>${c.total ? 'Debe ahora' : 'Nada vencido'}</span><b>${L(c.total)}</b></div>
+   ${fechaPago(c)}
+   <div class="meta"><span>${ICO.contrato}${ctr(i)}</span><span>${ICO.reloj}Paga el día ${i.dia_pago}</span><span>${ICO.recibo}${L(i.monto)}/mes</span>${i.contrato_fin && dias(i.contrato_fin, S.hoy) <= 60 ? `<span class="rojo">${ICO.alerta}${contratoTxt(i)}</span>` : ''}${n ? `<span>${ICO.llave}${n} trabajo(s) pendiente(s)</span>` : ''}</div>
+   ${resumenMeses(i, c)}
+   <div class="acc"><button class="b cob" onclick="formPago('${i.id}')">${ICO.recibo}Cobrar</button>${i.telefono ? `<a class="b ico" aria-label="Llamar a ${esc(i.nombre)}" href="tel:${esc(i.telefono.replace(/[^\d+]/g, ''))}">${ICO.tel}</a><a class="b ico wa" aria-label="WhatsApp a ${esc(i.nombre)}" target="_blank" rel="noopener" href="${esc(waUrl(i, c))}">${ICO.wa}</a>` : ''}</div></article>`;
+}
+function waUrl(i, c) {
+  let t = i.telefono.replace(/\D/g, ''); if (t.length === 8) t = '504' + t;
+  const m = c.total ? `Hola ${i.nombre}, le recordamos el alquiler de ${i.local}. Tiene pendiente ${c.debe.map(d => mesTxt(d.mes)).join(', ')} por ${L(c.total)}.`
+    : `Hola ${i.nombre}, le recordamos que el alquiler de ${i.local} por ${L(c.proxMonto)} vence el ${dmy(c.proxVence)}.`;
+  return `https://wa.me/${t}?text=${encodeURIComponent(m)}`;
+}
+
+const ESTADO = { PROVISIONAL: ['a', 'Esperando cruce'], CONFIRMADO: ['v', 'Completado'], ANULADO: ['', 'Anulado'] };
+const itemPago = p => `<div class="item ${p.estado === 'ANULADO' ? 'anul' : ''}"><div><div class="nom">${num(p)} · ${esc(p.inquilino_nombre)}</div>
+  <div class="det">${esc(p.local)} · ${periodoTxt(p)} · ${dmy(p.fecha_pago)}<br>${p.metodo === 'EFECTIVO' ? 'Efectivo' : `${esc(p.banco)} · ref. ${esc(p.referencia)}`}${p.cruce_fecha && p.estado !== 'ANULADO' ? `<br>Entró al banco el ${dmy(p.cruce_fecha)}${p.cruce_cuenta ? ` · cuenta …${esc(p.cruce_cuenta)}` : ''}` : ''}${p.motivo_anulacion ? ` · Anulado: ${esc(p.motivo_anulacion)}` : ''}</div></div>
+  <span class="est ${ESTADO[p.estado][0]}">${p.estado === 'CONFIRMADO' && p.cruce_fecha ? 'Cruzado · completado' : ESTADO[p.estado][1]}</span><span class="m">${L(p.monto)}</span><button class="b" onclick="verRecibo('${p.id}')">Ver recibo</button></div>`;
+function vRecibos() {
+  if (!S.pagos.length) return vacio('Aquí aparecerán los recibos cuando registres el primer pago.');
+  const pr = S.pagos.filter(p => p.estado === 'PROVISIONAL'), ot = S.pagos.filter(p => p.estado !== 'PROVISIONAL').reverse();
+  return (pr.length ? `<h2 style="margin:4px 0 10px">Esperando cruce con el banco</h2><div class="lista" style="margin-bottom:18px">${pr.map(itemPago).join('')}</div>` : '')
+    + (ot.length ? `<h2 style="margin:4px 0 10px">Todos los recibos</h2><div class="lista">${ot.map(itemPago).join('')}</div>` : '');
+}
+const vInquilinos = () => S.inquilinos.length ? `<div class="lista">${[...S.inquilinos].sort((a, b) => b.activo - a.activo || a.nombre.localeCompare(b.nombre, 'es')).map(i => `<div class="item"><div class="fila" style="align-items:center">${quien(i)}</div>
+  <div class="det" style="flex:1 1 220px">${esc(i.telefono) || 'Sin teléfono'}<br>Paga el día ${i.dia_pago} de cada mes<br>Emergencia: ${esc([i.emergencia_nombre, i.emergencia_telefono].filter(Boolean).join(' · ')) || 'falta el contacto'}</div>${i.activo ? '' : '<span class="est">Inactivo</span>'}<button class="b" onclick="ficha('${i.id}')">Ver ficha</button><button class="b" onclick="formInquilino('${i.id}')">Editar</button></div>`).join('')}</div>` : vacio('Todavía no hay inquilinos.');
+const gastosOk = () => S.gastos.filter(g => !g.anulado_en);
+const vGastos = () => gastosOk().length ? `<div class="lista">${gastosOk().reverse().map(g => `<div class="item"><div><div class="nom">${esc(g.concepto)}</div><div class="det">${esc(g.local)} · ${dmy(g.fecha)} · ${esc(g.creado_por)}</div></div>
+  <span class="m">${L(g.monto)}</span>${S.usuario.puede_confirmar ? `<button class="b mal" onclick="anularGasto(this,'${g.id}')">Anular</button>` : ''}</div>`).join('')}</div>` : vacio('No hay gastos registrados.');
+
+const TIPO = { RECLAMO: 'Reclamo', REPARACION: 'Reparación', MANTENIMIENTO: 'Mantenimiento', FUMIGACION: 'Fumigación' };
+const mismo = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const listaLocales = () => `<datalist id="locs">${[...new Set(todosLocales().map(l => l.nombre))].map(l => `<option value="${esc(l)}">`).join('')}</datalist>`;
+const trabajosOk = () => S.trabajos.filter(t => !t.anulado_en);
+const pendDe = local => trabajosOk().filter(t => !t.fecha_hecho && mismo(t.local, local));
+const faltan = i => [['telefono', 'teléfono'], ['emergencia_nombre', 'contacto de emergencia'], ['emergencia_telefono', 'teléfono de emergencia']].filter(([k]) => !i[k]).map(x => x[1]);
+const porFecha = (a, b) => (a.fecha_programada || '9999').localeCompare(b.fecha_programada || '9999') || a.fecha_reporte.localeCompare(b.fecha_reporte);
+function estTrabajo(t) {
+  if (t.fecha_hecho) return ['v', `Hecho ${dmy(t.fecha_hecho)}`];
+  if (!t.fecha_programada) return ['a', 'Sin fecha'];
+  const d = dias(t.fecha_programada, S.hoy);
+  return d < 0 ? ['r', `Atrasado ${-d} día(s)`] : d === 0 ? ['a', 'Es hoy'] : [d <= 7 ? 'a' : '', `En ${d} día(s)`];
+}
+function itemTrabajo(t, botones = true) {
+  const e = estTrabajo(t);
+  return `<div class="item"><div><div class="nom">${TIPO[t.tipo]} · ${esc(t.local)}</div><div>${esc(t.descripcion)}</div>
+   <div class="det">Reportado ${dmy(t.fecha_reporte)}${t.fecha_programada ? ` · Programado ${dmy(t.fecha_programada)}` : ''}${t.repetir_meses ? ` · Cada ${t.repetir_meses} mes(es)` : ''}${t.responsable ? ` · ${esc(t.responsable)}` : ''}${t.resultado ? `<br>Qué se hizo: ${esc(t.resultado)}` : ''}</div></div>
+   <span class="est ${e[0]}">${e[1]}</span>${t.costo ? `<span class="m">${L(t.costo)}</span>` : ''}${t.foto_path ? `<button class="b" onclick="abrirArchivo('/trabajos/${t.id}/foto')">Ver foto</button>` : ''}
+   ${botones && !t.fecha_hecho ? `<button class="b cob" onclick="formHecho('${t.id}')">Ya se hizo</button><button class="b" onclick="formTrabajo('${t.id}')">Editar</button>${S.usuario.puede_confirmar ? `<button class="b mal" onclick="anularTrabajo(this,'${t.id}')">Quitar</button>` : ''}` : ''}</div>`;
+}
+function vTrabajos() {
+  const todos = trabajosOk(), pend = todos.filter(t => !t.fecha_hecho);
+  if (!todos.length) return vacio('Anota aquí los reclamos de los inquilinos, las reparaciones, los mantenimientos y las fumigaciones.', '<button class="b pri" onclick="formTrabajo()">+ Anotar trabajo</button>');
+  const atr = pend.filter(t => t.fecha_programada && t.fecha_programada < S.hoy);
+  const prox = tipo => pend.filter(t => t.tipo === tipo && t.fecha_programada >= S.hoy).sort(porFecha)[0];
+  const fum = prox('FUMIGACION');
+  const ver = a => a.filter(t => !S.tipo || t.tipo === S.tipo), p = ver(pend).sort(porFecha), h = ver(todos.filter(t => t.fecha_hecho)).sort((a, b) => b.fecha_hecho.localeCompare(a.fecha_hecho));
+  return `<div class="kpis">${kpi('Reclamos sin resolver', pend.filter(t => t.tipo === 'RECLAMO').length, 'De los inquilinos')}${kpi('Reparaciones pendientes', pend.filter(t => t.tipo === 'REPARACION').length, 'Por hacer')}${kpi('Atrasados', atr.length, 'Ya pasó la fecha programada', atr.length ? 'neg' : '')}${kpi('Próxima fumigación', fum ? dmy(fum.fecha_programada) : 'Sin fecha', fum ? esc(fum.local) : 'Prográmala aquí')}</div>
+   <div class="filtros"><div class="tabs">${[['', 'Todo'], ['RECLAMO', 'Reclamos'], ['REPARACION', 'Reparaciones'], ['MANTENIMIENTO', 'Mantenimientos'], ['FUMIGACION', 'Fumigaciones']].map(([k, t]) => `<button aria-selected="${S.tipo === k}" onclick="S.tipo='${k}';pintar()">${t}</button>`).join('')}</div></div>
+   <h2 style="margin:4px 0 10px">Pendientes</h2>${p.length ? `<div class="lista">${p.map(t => itemTrabajo(t)).join('')}</div>` : vacio('No hay nada pendiente.')}
+   ${h.length ? `<h2 style="margin:18px 0 10px">Ya hechos</h2><div class="lista">${h.map(t => itemTrabajo(t)).join('')}</div>` : ''}`;
+}
+function vReporte() {
+  const ps = vigentes().filter(p => p.fecha_pago.startsWith(S.mes)), gs = gastosOk().filter(g => g.fecha.startsWith(S.mes));
+  const conf = ps.filter(p => p.estado === 'CONFIRMADO');
+  const locales = [...new Set([...ps, ...gs].map(x => x.local))].sort();
+  return `<div class="filtros"><label style="width:210px">Mes<input type="month" value="${S.mes}" max="${S.hoy.slice(0, 7)}" onchange="if(this.value){S.mes=this.value;pintar()}"></label></div>
+   <div class="kpis">${kpi('Cobrado este mes', L(suma(ps)), `${ps.length} recibo(s)`, 'osc')}${kpi('Confirmado', L(suma(conf)), `Por confirmar ${L(suma(ps) - suma(conf))}`)}${kpi('Gastos', L(suma(gs)), `${gs.length} gasto(s)`)}${kpi('Queda', L(suma(ps) - suma(gs)), 'Cobrado menos gastos')}</div>
+   ${locales.length ? `<div class="lista">${locales.map(l => { const c = suma(ps.filter(p => p.local === l)), g = suma(gs.filter(x => x.local === l)); return `<div class="item"><div><div class="nom">${esc(l)}</div><div class="det">Cobrado ${L(c)} · Gastos ${L(g)}</div></div><span class="m">${L(c - g)}</span></div>`; }).join('')}</div>` : vacio(`No hay cobros ni gastos en ${mesTxt(S.mes)}.`)}`;
+}
+
+function abrir(html, alGuardar) {
+  dlg.innerHTML = html;
+  const f = dlg.querySelector('form');
+  if (f) f.onsubmit = async e => {
+    e.preventDefault();
+    const b = f.querySelector('[type=submit]'), er = f.querySelector('.err'), t = b.textContent;
+    b.disabled = true; b.textContent = 'Guardando…'; er.hidden = true;
+    try { await alGuardar(Object.fromEntries(new FormData(f)), f); }
+    catch (x) { er.textContent = x.message; er.hidden = false; er.scrollIntoView({ block: 'nearest' }); }
+    b.disabled = false; b.textContent = t;
+  };
+  if (!dlg.open) dlg.showModal();
+}
+const pie = t => `<div class="err" role="alert" hidden></div><div class="pie"><button type="button" class="b" onclick="dlg.close()">Cancelar</button><button type="submit" class="b pri">${t}</button></div>`;
+
+function formInquilino(id, local) {
+  if (!id && !todosLocales().some(l => !inquilinoDe(l.nombre))) { aviso('No hay apartamentos disponibles. Agrega uno primero.'); return formLocal(); }
+  const i = S.inquilinos.find(x => x.id === id) || { local, monto: Number(localDe(local || '')?.renta) || '', dia_pago: 1, desde: S.hoy.slice(0, 7), activo: true };
+  const v = k => esc(i[k] ?? '');
+  abrir(`<form><h2>${id ? 'Editar contrato' : 'Nuevo contrato'}</h2>
+   <label>Nombre completo<input name="nombre" required value="${v('nombre')}"></label>
+   <label>Apartamento o local<select name="local" required><option value="">Elegir…</option>${todosLocales().filter(l => !inquilinoDe(l.nombre) || mismo(l.nombre, i.local || '')).map(l => `<option ${mismo(l.nombre, i.local || '') ? 'selected' : ''}>${esc(l.nombre)}</option>`).join('')}</select></label>
+   <div class="dos"><label>Teléfono<input name="telefono" type="tel" value="${v('telefono')}"></label><label>Identidad o RTN<input name="identidad" value="${v('identidad')}"></label></div>
+   <div class="dos"><label>En emergencia llamar a<input name="emergencia_nombre" placeholder="Nombre completo" value="${v('emergencia_nombre')}"></label><label>Teléfono de emergencia<input name="emergencia_telefono" type="tel" value="${v('emergencia_telefono')}"></label></div>
+   <div class="dos"><label>Alquiler al mes (L)<input name="monto" inputmode="decimal" required value="${v('monto')}"></label><label>Día de pago<input name="dia_pago" type="number" min="1" max="31" required value="${v('dia_pago')}"></label></div>
+   <div class="dos"><label>Cobrar desde<input name="desde" type="month" required value="${v('desde')}"></label><label>Contrato vence<input name="contrato_fin" type="date" value="${v('contrato_fin')}"></label></div>
+   <label>Depósito que dejó (L)<input name="deposito" inputmode="decimal" placeholder="0.00" value="${Number(i.deposito) ? v('deposito') : ''}"></label>
+   <label>${i.contrato_path ? 'Reemplazar contrato (ya hay uno subido)' : 'Contrato firmado (PDF o foto)'}<input name="contrato" type="file" accept="image/*,application/pdf"></label>
+   <label>Notas<textarea name="notas" rows="2">${v('notas')}</textarea></label>
+   ${id ? `<label>Estado<select name="activo"><option value="1">Activo</option><option value="" ${i.activo ? '' : 'selected'}>Inactivo (ya no alquila)</option></select></label>` : '<p class="nota">En “Cobrar desde” pon el primer mes que falta por pagar, para que no aparezcan deudas viejas.</p>'}
+   ${pie('Guardar')}</form>`, async (d, f) => {
+    d.activo = f.activo ? !!d.activo : true; delete d.contrato;
+    // Si falla el contrato, el reintento edita al inquilino ya creado en vez de duplicarlo
+    id = (await api('/inquilinos' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', d)).id;
+    const a = f.contrato.files[0];
+    if (a) { const fd = new FormData(); fd.set('contrato', await reducir(a)); await api(`/inquilinos/${id}/contrato`, 'POST', fd); }
+    dlg.close(); aviso('Contrato guardado'); await cargar();
+  });
+  const f = dlg.querySelector('form');
+  f.local.onchange = () => { f.monto.value ||= Number(localDe(f.local.value)?.renta) || ''; };
+}
+function formGasto() {
+  abrir(`<form><h2>Nuevo gasto</h2><label>Local<input name="local" list="locs" required></label>${listaLocales()}
+   <label>En qué se gastó<input name="concepto" required placeholder="Arreglo del baño"></label>
+   <div class="dos"><label>Monto (L)<input name="monto" inputmode="decimal" required></label><label>Fecha<input name="fecha" type="date" required max="${S.hoy}" value="${S.hoy}"></label></div>${pie('Guardar gasto')}</form>`,
+  async d => { await api('/gastos', 'POST', d); dlg.close(); aviso('Gasto guardado'); await cargar(); });
+}
+function formTrabajo(id, local = '') {
+  const t = S.trabajos.find(x => x.id === id) || { tipo: S.tipo || 'RECLAMO', fecha_reporte: S.hoy, local }, v = k => esc(t[k] ?? '');
+  abrir(`<form><h2>${id ? 'Editar trabajo' : 'Anotar trabajo'}</h2>
+   <div class="dos"><label>Qué es<select name="tipo">${Object.entries(TIPO).map(([k, n]) => `<option value="${k}" ${t.tipo === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label>Local<input name="local" list="locs" required value="${v('local')}"></label></div>${listaLocales()}
+   <label>Qué pasó o qué hay que hacer<textarea name="descripcion" rows="2" required maxlength="500">${v('descripcion')}</textarea></label>
+   <div class="dos"><label>Se reportó el<input name="fecha_reporte" type="date" required max="${S.hoy}" value="${v('fecha_reporte')}"></label><label>Se va a hacer el<input name="fecha_programada" type="date" value="${v('fecha_programada')}"></label></div>
+   <div class="dos"><label>Quién lo hace<input name="responsable" placeholder="Fontanero, empresa…" value="${v('responsable')}"></label><label>Se repite<select name="repetir_meses">${[...new Set([0, 1, 2, 3, 4, 6, 12, t.repetir_meses || 0])].map(n => `<option value="${n || ''}" ${(t.repetir_meses || 0) === n ? 'selected' : ''}>${n ? n === 1 ? 'Cada mes' : `Cada ${n} meses` : 'No'}</option>`).join('')}</select></label></div>
+   <label>${t.foto_path ? 'Reemplazar foto (ya hay una)' : 'Foto (opcional)'}<input name="foto" type="file" accept="image/*,application/pdf"></label>
+   <p class="nota">Si ya se hizo, guárdalo y luego toca “Ya se hizo” para poner la fecha y el costo.</p>${pie('Guardar')}</form>`, async (d, f) => {
+    const fd = new FormData(f), a = f.foto.files[0]; fd.delete('foto'); if (a) fd.set('foto', await reducir(a));
+    await api('/trabajos' + (id ? '/' + id : ''), id ? 'PATCH' : 'POST', fd);
+    dlg.close(); aviso('Trabajo guardado'); S.tab = 'trabajos'; await cargar();
+  });
+}
+function formHecho(id) {
+  const t = S.trabajos.find(x => x.id === id);
+  abrir(`<form><div><h2>${TIPO[t.tipo]} · ${esc(t.local)}</h2><div class="det">${esc(t.descripcion)}</div></div>
+   <div class="dos"><label>Se hizo el<input name="fecha_hecho" type="date" required max="${S.hoy}" value="${S.hoy}"></label><label>Cuánto costó (L)<input name="costo" inputmode="decimal" placeholder="0.00"></label></div>
+   <label>Qué se hizo<textarea name="resultado" rows="2" maxlength="500"></textarea></label>
+   <p class="nota">Si pones un costo, se guarda solo en Gastos: no lo anotes otra vez.${t.repetir_meses ? ` El siguiente queda programado ${t.repetir_meses} mes(es) después.` : ''}</p>${pie('Marcar como hecho')}</form>`,
+  async d => { await api(`/trabajos/${id}/hecho`, 'POST', d); dlg.close(); aviso('Marcado como hecho'); await cargar(); });
+}
+async function anularTrabajo(b, id) {
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = '¿Quitar? Toca otra vez'; return; }
+  b.disabled = true;
+  try { await api(`/trabajos/${id}/anular`, 'POST', {}); aviso('Trabajo quitado'); await cargar(); } catch (e) { aviso(e.message); b.disabled = false; }
+}
+function ficha(id) {
+  const i = S.inquilinos.find(x => x.id === id), no = '<span class="det">Falta</span>';
+  const tel = t => t ? `<a href="tel:${esc(t.replace(/[^\d+]/g, ''))}">${esc(t)}</a>` : '';
+  const f = [['Local', esc(i.local)], ['Teléfono', tel(i.telefono)], ['Identidad o RTN', esc(i.identidad)], ['En emergencia', [esc(i.emergencia_nombre), tel(i.emergencia_telefono)].filter(Boolean).join('<br>')],
+    ['Clave de luz', esc(localDe(i.local)?.clave_luz)], ['Clave de agua', esc(localDe(i.local)?.clave_agua)], ['Alquiler', `${L(i.monto)} · día ${i.dia_pago}`], ['Depósito', Number(i.deposito) ? L(i.deposito) : 'No dejó'], ['Contrato', i.contrato_fin ? contratoTxt(i) : ''], ['Notas', esc(i.notas)]];
+  const ts = trabajosOk().filter(t => mismo(t.local, i.local)).sort((a, b) => !!a.fecha_hecho - !!b.fecha_hecho || (b.fecha_hecho || b.fecha_reporte).localeCompare(a.fecha_hecho || a.fecha_reporte));
+  abrir(`<div class="cuerpo"><div><h2>${esc(i.nombre)}</h2><div class="det">${esc(i.local)}</div></div>${vMeses(i)}<h2>Datos</h2><div class="lista">${f.filter(([k, x]) => x || k !== 'Notas').map(([k, x]) => `<div class="item" style="flex-wrap:nowrap"><div class="det" style="flex:0 0 120px">${k}</div><div style="flex:1;min-width:0;overflow-wrap:anywhere">${x || no}</div></div>`).join('')}</div>
+   <h2>Trabajos en este local</h2>${ts.length ? `<div class="lista">${ts.map(t => itemTrabajo(t, false)).join('')}</div>` : '<p class="det">No hay reclamos ni trabajos anotados.</p>'}
+   <div class="pie"><button class="b" id="f-trab">+ Anotar trabajo</button>${i.contrato_path ? `<button class="b" onclick="abrirArchivo('/inquilinos/${id}/contrato')">Ver contrato</button>` : ''}<button class="b" onclick="formInquilino('${id}')">Editar</button><button class="b" onclick="dlg.close()">Cerrar</button></div></div>`);
+  dlg.scrollTop = 0;
+  $('f-trab').onclick = () => formTrabajo(undefined, i.local);
+}
+async function anularGasto(b, id) {
+  if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = '¿Anular? Toca otra vez'; return; }
+  b.disabled = true;
+  try { await api(`/gastos/${id}/anular`, 'POST', {}); aviso('Gasto anulado'); await cargar(); } catch (e) { aviso(e.message); b.disabled = false; }
+}
+
+// Las fotos del teléfono se reducen antes de subir; un PDF va tal cual.
+async function reducir(f) {
+  if (!f.type.startsWith('image/')) return f;
+  try {
+    const b = await createImageBitmap(f), e = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas');
+    c.width = b.width * e; c.height = b.height * e; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    const o = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+    return o ? new File([o], 'transferencia.jpg', { type: 'image/jpeg' }) : f;
+  } catch (e) { return f; }
+}
+function formPago(id) {
+  const i = S.inquilinos.find(x => x.id === id), c = cuenta(i);
+  abrir(`<form><div><h2>Cobrar a ${esc(i.nombre)}</h2><div class="det">${esc(i.local)}${c.total ? ` · debe ${L(c.total)}` : ''}</div></div>
+   <fieldset><label><input type="radio" name="metodo" value="EFECTIVO" required>Efectivo</label><label><input type="radio" name="metodo" value="TRANSFERENCIA">Transferencia</label></fieldset>
+   <div class="dos"><label>Mes que paga<input name="periodo" type="month" required value="${c.prox}"></label><label>Cuántos meses<input name="meses" type="number" min="1" max="12" required value="1"></label></div>
+   <div class="dos"><label>Monto recibido (L)<input name="monto" inputmode="decimal" required value="${c.proxMonto}"></label><label>Fecha del pago<input name="fecha_pago" type="date" required max="${S.hoy}" value="${S.hoy}"></label></div>
+   <div id="transf" hidden style="display:grid;gap:13px"><div class="dos"><label>Banco donde entró<select name="banco"><option value="">Elegir…</option>${BANCOS.map(b => `<option>${b}</option>`).join('')}</select></label>
+   <label>Referencia completa<input name="referencia" autocomplete="off"></label></div>
+   <label>Foto o PDF de la transferencia<input name="comprobante" type="file" accept="image/*,application/pdf"></label>
+   <p class="nota">Sale un recibo provisional. Pasa solo a completado cuando la transferencia aparece en el estado de cuenta que se cruza en Arqueos. La referencia queda bloqueada: no se podrá usar en Arqueos ni en otro alquiler.</p></div>
+   <label>Notas para el recibo<input name="notas" maxlength="300"></label>${pie('Generar recibo')}</form>`, async (d, f) => {
+    const fd = new FormData(f); fd.set('inquilino_id', id);
+    const a = f.comprobante.files[0]; fd.delete('comprobante');
+    if (d.metodo === 'TRANSFERENCIA') fd.set('comprobante', await reducir(a)); else { fd.delete('banco'); fd.delete('referencia'); }
+    const p = await api('/pagos', 'POST', fd);
+    await cargar(); verRecibo(p.id);
+  });
+  const f = dlg.querySelector('form');
+  f.querySelectorAll('[name=metodo]').forEach(r => r.onchange = () => {
+    const t = f.metodo.value === 'TRANSFERENCIA'; $('transf').hidden = !t;
+    ['banco', 'referencia', 'comprobante'].forEach(k => f[k].required = t);
+  });
+  f.meses.oninput = () => { const n = +f.meses.value; if (n >= 1 && n <= 12) f.monto.value = r2(c.proxMonto + (n - 1) * i.monto); };
+}
+
+function enLetras(n) {
+  const U = ['','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
+  const D = ['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'], C = ['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+  const tres = x => x === 100 ? 'cien' : [C[Math.floor(x / 100)], x % 100 < 30 ? U[x % 100] : D[Math.floor(x % 100 / 10)] + (x % 10 ? ' y ' + U[x % 10] : '')].filter(Boolean).join(' ');
+  const apoc = t => t.replace(/veintiuno$/, 'veintiún').replace(/uno$/, 'un');
+  const ent = Math.floor(n + 1e-9), cent = Math.round((n - ent) * 100), mi = Math.floor(ent / 1e6), mil = Math.floor(ent % 1e6 / 1000);
+  const t = [mi && (mi === 1 ? 'un millón' : apoc(tres(mi)) + ' millones'), mil && (mil === 1 ? 'mil' : apoc(tres(mil)) + ' mil'), apoc(tres(ent % 1000))].filter(Boolean).join(' ') || 'cero';
+  return `${t}${ent && ent % 1e6 === 0 ? ' de' : ''} ${ent === 1 ? 'lempira' : 'lempiras'} con ${String(cent).padStart(2, '0')}/100`;
+}
+function dibujar(p) {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 1000; c.height = 1180;
+  const F = "'IBM Plex Sans','Segoe UI',Arial,sans-serif", prov = p.estado === 'PROVISIONAL', an = p.estado === 'ANULADO', col = an ? '#5D6680' : prov ? '#96610B' : '#1D3F9A';
+  const t = (s, X, Y, f, k = '#141D38', al = 'left') => { x.font = `${f} ${F}`; x.fillStyle = k; x.textAlign = al; x.fillText(s, X, Y); };
+  const parr = (s, X, Y, f, w, h, k) => { x.font = `${f} ${F}`; let l = ''; for (const q of s.split(' ')) { if (l && x.measureText(l + ' ' + q).width > w) { t(l, X, Y, f, k); Y += h; l = q; } else l = l ? l + ' ' + q : q; } t(l, X, Y, f, k); return Y; };
+  x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1180); x.fillStyle = col; x.fillRect(0, 0, 1000, 170);
+  t('Corporación La Roca', 60, 78, '700 40px', '#fff');
+  t(an ? 'Recibo de alquiler ANULADO' : prov ? 'Recibo PROVISIONAL de alquiler' : 'Recibo de alquiler', 60, 126, '400 29px', '#fff');
+  t(num(p), 940, 78, '700 36px', '#fff', 'right'); t(dmy(p.fecha_pago), 940, 126, '400 27px', '#fff', 'right');
+  if (prov || an) { x.save(); x.translate(500, 720); x.rotate(-.5); x.globalAlpha = .09; t(an ? 'ANULADO' : 'PROVISIONAL', 0, 0, '700 145px', col, 'center'); x.restore(); }
+  t(L(p.monto), 60, 262, '700 62px', col);
+  let y = parr(enLetras(Number(p.monto)), 60, 310, '400 26px', 880, 34, '#5D6680') + 62;
+  const filas = [['Recibimos de', p.inquilino_nombre], ['Local', p.local], ['Alquiler de', periodoTxt(p)], ['Forma de pago', p.metodo === 'EFECTIVO' ? 'Efectivo' : `Transferencia · ${p.banco}`]];
+  if (p.referencia) filas.push(['Referencia', p.referencia]);
+  if (p.notas) filas.push(['Notas', p.notas]);
+  for (const [a, b] of filas) { t(a, 60, y, '400 26px', '#5D6680'); y = parr(b, 300, y, '600 28px', 640, 36) + 20; x.fillStyle = '#DFE4F0'; x.fillRect(60, y, 880, 2); y += 46; }
+  if (prov) parr('Este recibo es provisional. Será definitivo cuando se confirme que la transferencia entró al banco.', 60, y + 6, '600 25px', 880, 34, col);
+  if (an) parr(`Anulado: ${p.motivo_anulacion}`, 60, y + 6, '600 25px', 880, 34, '#B23A30');
+  t(`Recibido por: ${p.creado_por}`, 60, 1090, '400 24px');
+  if (p.metodo === 'TRANSFERENCIA' && p.confirmado_por) t(`Confirmado por: ${p.confirmado_por} · ${dmy(new Date(Date.parse(p.confirmado_en) - 216e5).toISOString())}`, 940, 1090, '400 24px', '#141D38', 'right');
+  t('Recibo interno. No es factura ni documento fiscal.', 60, 1136, '400 21px', '#5D6680');
+  return c;
+}
+let archivo, imagen;
+function verRecibo(id) {
+  const p = S.pagos.find(x => x.id === id), c = dibujar(p), due = S.usuario.puede_confirmar;
+  imagen = c.toDataURL('image/png');
+  c.toBlob(b => archivo = new File([b], `Recibo ${num(p)}${p.estado === 'PROVISIONAL' ? ' provisional' : ''}.png`, { type: 'image/png' }), 'image/png');
+  abrir(`<div class="cuerpo"><img id="img-recibo" src="${imagen}" alt="Recibo ${num(p)} de ${esc(p.inquilino_nombre)} por ${L(p.monto)}">
+   <div class="err" id="er-rec" role="alert" hidden></div>
+   ${p.estado === 'PROVISIONAL' && due ? `<button class="b cob" onclick="accion(this,'${id}','confirmar',{})">El dinero ya entró al banco: hacerlo definitivo</button>` : ''}
+   <div class="pie" style="justify-content:flex-start"><button class="b pri" onclick="compartir()">Compartir</button><button class="b" onclick="imprimir()">Imprimir</button>${p.comprobante_path ? `<button class="b" onclick="abrirArchivo('/pagos/${id}/comprobante',errRec)">Ver transferencia</button>` : ''}<button class="b" onclick="dlg.close()">Cerrar</button></div>
+   ${p.estado !== 'ANULADO' && due ? `<details><summary class="det">Anular este recibo</summary><div style="display:grid;gap:9px;margin-top:9px"><label>Motivo<input id="motivo"></label><p class="det">El recibo queda guardado como anulado y la transferencia se libera.</p><button class="b mal" onclick="accion(this,'${id}','anular',{motivo:$('motivo').value})">Anular recibo</button></div></details>` : ''}</div>`);
+}
+function errRec(e) { $('er-rec').textContent = e.message; $('er-rec').hidden = false; }
+async function accion(b, id, que, cuerpo) {
+  b.disabled = true;
+  try { await api(`/pagos/${id}/${que}`, 'POST', cuerpo); await cargar(); verRecibo(id); aviso(que === 'anular' ? 'Recibo anulado' : 'Recibo definitivo'); }
+  catch (e) { errRec(e); b.disabled = false; }
+}
+async function compartir() {
+  if (navigator.canShare?.({ files: [archivo] })) { try { await navigator.share({ files: [archivo] }); } catch (e) { if (e.name !== 'AbortError') errRec(new Error('No se pudo compartir. Usa Imprimir.')); } return; }
+  const a = document.createElement('a'); a.href = imagen; a.download = archivo.name; a.click(); aviso('Recibo descargado');
+}
+async function imprimir() { const im = new Image(); im.src = imagen; await im.decode(); $('impresion').replaceChildren(im); window.print(); }
+async function abrirArchivo(ruta, error = e => aviso(e.message)) {
+  const w = window.open('', '_blank'); // antes del await para que el teléfono no la bloquee
+  try { const { url } = await api(ruta); if (w) w.location = url; else location.href = url; } catch (e) { w?.close(); error(e); }
+}
+matchMedia('(max-width:760px)').onchange = () => S.hoy && pintar();
+if (SES?.accesos_apps?.alquileres) cargar();
+</script>
+</body>
+</html>
