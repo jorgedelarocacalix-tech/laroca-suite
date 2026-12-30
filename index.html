@@ -438,6 +438,8 @@ function aplicarSesion(s){
   nb.style.display=pers?'flex':'none';
   if(pers)document.getElementById('notifPersona').value=pers;
   refreshNotifs();
+  // Todo el que usa el CRM recibe alertas de clientes en su celular (espera a que pase la animación de entrada)
+  if(acc.crm===true)(function pedir(){if(document.getElementById('ignicion')||!window.alertasPedir)return setTimeout(pedir,700);if(sesSuite())alertasPedir(s.codigo);})();
 }
 /* ── Burbujas de notificaciones en los tiles (pendientes por app) ── */
 var ARQ_URL='https://larocaarqueos-production.up.railway.app';
@@ -737,6 +739,7 @@ setInterval(refreshNotifs,60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshNotifs();});
 </script>
 
+<script src="alertas.js?v=20261230"></script>
 <script>
 var SUPA_URL = 'https://ixskgawbpwwxdjnkiixt.supabase.co';
 var SUPA_KEY = 'sb_publishable_-JUaSYPPkq8n4wJIKPtXGw_XMyj3EE7';
