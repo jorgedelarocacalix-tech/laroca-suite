@@ -28,9 +28,10 @@ form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--lin)}form
 .pie{padding:0 12px 12px;display:flex;gap:8px}.pie button{flex:1;font-size:15px}
 @media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:18px;padding:16px 12px}h1{font-size:30px}.lado>p{margin:6px 0 14px}.casos,.largo{display:flex;overflow:auto hidden;max-height:none;padding-bottom:4px}.casos button{flex:none;width:200px}.tel{height:min(760px,92dvh)}}
 </style><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;700;800&display=swap"></head><body>
-<main><section class="lado"><h1>Probador del bot</h1><p>Escoja un chat real y vea qué le contesta el bot. Cuando el cliente real deje de escribir, siga usted como si fuera él. No le llega a nadie.</p>
+<main><section class="lado"><h1>Probador del bot</h1><p>Toque un crédito completo y mire cómo atiende el bot hasta la solicitud, o escoja un chat real. Cuando el cliente real deje de escribir, siga usted como si fuera él. No le llega a nadie.</p>
 <label class="quien">¿Quién está probando?<input id="q" autocomplete="name" maxlength="40" placeholder="Su nombre"></label>
-<h2>Chats reales de diciembre</h2><div class="casos largo" id="reales"></div>
+<h2>Crédito completo, solo</h2><div class="casos" id="auto"></div>
+<h2 class="sep">Chats reales de diciembre</h2><div class="casos largo" id="reales"></div>
 <h2 class="sep">Casos armados</h2><div class="casos" id="casos"></div>
 <p class="nota">Usa las mismas reglas, lista y fotos que el bot. Las pruebas y correcciones quedan guardadas para Jorge. No escriba identidades ni teléfonos verdaderos de clientes: invente los números.</p></section>
 <section class="tel" aria-label="Chat de prueba"><div class="cab"><select id="e" aria-label="Página"><option>La Roca</option><option>La Roca Motors</option><option>Su Mueble</option></select><button id="r" type="button">Empezar de nuevo</button></div>
@@ -68,6 +69,7 @@ const FICHA=[['trabajo','a qué se dedica',/a qu[eé] se dedica|en qu[eé] traba
 ['constancia','si tiene constancia de trabajo',/constancia/i,'¿Tiene constancia de trabajo?'],
 ['otros_prestamos','otros préstamos',/otros? (?:pr[eé]stamo|cr[eé]dito|deuda)|(?:pr[eé]stamo|deuda|cr[eé]dito)s? (?:activ|pendient|con otr)/i,'¿Tiene otros préstamos?'],
 ['central','problemas con la Central de Riesgo',/central de riesgo|problemas? con (?:la )?central/i,'¿Ha tenido algún problema con la Central de Riesgo?'],
+['quien_usa','quién va a usar la moto',/(?:la|lo) va a (?:usar|manejar)|qui[eé]n.{0,25}usar/i,'¿La va a usar usted o la va a usar otra persona?'],
 ['nombre','nombre completo',/nombre completo|su nombre\b/i,'¿Cuál es su nombre completo?'],
 ['identidad','número de identidad (13 dígitos)',/\bidentidad\b|\bDNI\b/i,'¿Cuál es su número de identidad?'],
 ['telefono','teléfono (8 dígitos)',/tel[eé]fono|n[uú]mero de (?:celular|whats)|su celular/i,'¿Cuál es su número de teléfono?'],
@@ -83,7 +85,8 @@ function repite(T){const q=T.at(-1)||'';if(!q.includes('?')||/referencia|familia
 const K=FICHA.filter(f=>f[2]?.test(q));if(K.length)return K.every(f=>datos[f[0]])?K.map(f=>f[1]+': '+datos[f[0]]).join('; '):'';
 const i=h.findIndex(m=>m.k==='bot'&&plano(m.t)===plano(q));return i>=0&&h.slice(i).some(m=>m.k==='cliente')?'esa misma pregunta ya se hizo y el cliente ya respondió':''}
 const enCredito=()=>FICHA.filter(f=>datos[f[0]]&&!['ciudad','nombre','telefono'].includes(f[0])).length>1;
-const falta=()=>FICHA.filter(f=>!datos[f[0]]&&!(f[0]==='pago_vivienda'&&/propia/i.test(datos.vivienda||'')&&!/pag/i.test(datos.vivienda)));
+const esMoto=()=>$('e').value==='La Roca Motors'||/\bmotos?\b|motocicleta|cuatrimoto|mototaxi/i.test(dichoCli().join(' '));
+const falta=()=>FICHA.filter(f=>!datos[f[0]]&&(f[0]!=='quien_usa'||esMoto())&&!(f[0]==='pago_vivienda'&&/propia/i.test(datos.vivienda||'')&&!/pag/i.test(datos.vivienda)));
 function estado(b){ocupado=b;$('env').disabled=b}
 function limpia(){corrida++;idp=crypto.randomUUID();caso='';$('k').value='';ctl?.abort();h=[];datos={};nombre='';estado(false);pinta();guarda()}
 // Mismo seguro del bot: no escribe cifras que el cliente no haya dicho
@@ -101,12 +104,16 @@ ${FICHA.filter(f=>datos[f[0]]).map(f=>'- '+f[1]+': '+datos[f[0]]).join('\n')||'(
 
 Escribe tu siguiente mensaje al cliente. Responde solo con JSON: {"datos": {"clave": "lo que dijo el cliente"}, "mensajes": ["texto", "texto"], "traspasar": true o false, "motivo": "texto", "fotos": [números]}
 En "datos" pones todo lo que el cliente ya contestó en la conversación, incluido su último mensaje, con estas claves: ${FICHA.map(f=>f[0]).join(', ')}. Omite las que no ha dicho. "referencias" va solo cuando ya dio las 6 o el día de visita.`}
+// Reintenta hasta 2 veces si la respuesta no llega o llega vacía
+async function pide(p,signal){for(let i=0;;i++){try{const r=await sample.json(p,{cache:false,signal});if(!r?.traspasar&&!una(r?.mensajes).length)throw{code:'vacio'};return r}catch(x){if(i>=2||signal.aborted||['not_granted','rate_limited'].includes(x?.code))throw x;console.warn('reintento',x?.code,x?.message);await new Promise(o=>setTimeout(o,2000*(i+1)))}}}
 async function turno(texto,k){const emp=$('e').value;for(const x of[].concat(texto))mas('cliente',x);estado(true);let w=null;const escribe=()=>{w=el('av','Escribiendo…')};
-try{ctl=new AbortController();const ini=Date.now();setTimeout(()=>{if(k===corrida&&ocupado&&!w)escribe()},$('v').checked?0:2500);let r=await sample.json(pedido(emp),{cache:false,signal:ctl.signal});if(k!==corrida)return true;
+try{ctl=new AbortController();const ini=Date.now();setTimeout(()=>{if(k===corrida&&ocupado&&!w)escribe()},$('v').checked?0:2500);let r=await pide(pedido(emp),ctl.signal);if(k!==corrida)return true;
 anota(r?.datos);let T=una(r?.mensajes),rep=r?.traspasar?'':repite(T);
-if(rep){const r2=await sample.json(pedido(emp,'\n\nATENCIÓN: ibas a preguntar "'+T.at(-1)+'", pero ya está contestado ('+rep+'). Haz otra pregunta, la que sigue.'),{cache:false,signal:ctl.signal});if(k!==corrida)return true;r=r2;anota(r?.datos);T=una(r?.mensajes);
+if(rep){const r2=await pide(pedido(emp,'\n\nATENCIÓN: ibas a preguntar "'+T.at(-1)+'", pero ya está contestado ('+rep+'). Haz otra pregunta, la que sigue.'),ctl.signal);if(k!==corrida)return true;r=r2;anota(r?.datos);T=una(r?.mensajes);
 if(!r?.traspasar&&repite(T)){const s=enCredito()&&falta().find(f=>f[3]);if(s)T=[s[3]]}}
 guarda();if(T.length>1){const MUL=/^[¡!\s]*(?:perfecto|excelente|muy bien|listo|entendido|claro)[\s.!😊🙌👍]*$/iu,rec=h.filter(m=>m.k==='bot').slice(-8).some(m=>/^[¡!\s]*(?:perfecto|excelente|muy bien|listo|entendido)/i.test(m.t));if(rec)T=T.filter(x=>!MUL.test(x))}if(!T.length&&!r?.traspasar)throw{code:'vacio'};
+// No cierra la solicitud si falta el plan o quién usa la moto
+if(r?.traspasar&&/^\s*SOLICITUD DE CR/i.test(r.motivo||'')){const p=falta().filter(f=>f[0]==='plan'||f[0]==='quien_usa').map(f=>f[1]);if(p.length){const r2=await pide(pedido(emp,'\n\nATENCIÓN: todavía NO cierres ni traspases. Falta: '+p.join('; ')+'. Si falta quién la usa, pregúntalo primero. Si falta el plan, aclara la versión del producto si hay varias, y luego dale las CUOTAS de la lista y pregunta cuál le queda mejor.'),ctl.signal);if(k!==corrida)return true;if(!r2.traspasar){r=r2;anota(r.datos);T=una(r.mensajes)}}}
 if(!r?.traspasar&&T.length&&enCredito()&&!T.some(m=>m.includes('?'))&&!dichoCli().at(-1).includes('?')){const s=falta().find(f=>f[3]);if(s)T=[...T.slice(0,2),s[3]]}
 if(T.some(trae)&&!r.traspasar&&h.some(m=>m.k==='bot'&&/presupuesto o qué cuota/.test(m.t))){r.traspasar=true;r.motivo||='El cliente insiste con el precio.'}
 if(T.some(trae))T=r.traspasar?['¡Perfecto! 🙌 Ya le paso con un compañero para que le ayude con eso.']:['Tenemos opciones para distintos presupuestos 😊','¿Más o menos qué presupuesto o qué cuota tiene en mente?'];
@@ -125,6 +132,34 @@ const pausa=()=>new Promise(o=>setTimeout(o,$('v').checked?700:3500));
 D.reales.forEach(([n,a,emp,f,ts,v])=>{const x=document.createElement('button');x.type='button';const y=document.createElement('b'),z=document.createElement('span');y.textContent=n+': '+a;z.textContent=emp+', '+f;x.append(y,z);x.onclick=async()=>{limpia();$('e').value=emp;nombre=n;caso=n+': '+a;const k=corrida;if(innerWidth<800)document.querySelector('.tel').scrollIntoView({block:'start'});
 let paso=false;for(const m of ts){const antes=h.length;paso=await turno(m,k);if(k!==corrida)return;if(h.length<=antes)return;if(paso)break;await pausa();if(k!==corrida)return}
 mas('real',v);if(!paso)mas('av','Hasta aquí escribió el cliente real. Siga usted como si fuera él.')};$('reales').append(x)});
+const AUTO=[
+  { id: 'tele al crédito', empresa: 'La Roca', nombre: 'Carlos', inicio: ['Buenas, quiero una tele LG de 43 al crédito'], trabajo: 'Soy maestro', lugar: 'Escuela Lempira, en el barrio San Francisco de Comayagua', plan: 'La de 12 meses' },
+  { id: 'moto y pide precio', empresa: 'La Roca Motors', nombre: 'Denis', inicio: ['Quiero la pulsar ns200 al crédito', 'Puedo pagar como 8 mil al mes'], trabajo: 'Soy agricultor, siembro café', lugar: 'En mi finca, en La Libertad, aldea El Centro', plan: 'La de 12 meses' },
+];
+function contesta(q, c, u) {
+  const R = [
+    [/UG2.* o |versi[oó]n/i, 'La UG2 normal'],
+    [/referencia.*personal|personales/i, 'Ana Mejía 99887711, José Cruz 99887722, Rosa Díaz 99887733'],
+    [/referencia|familiar|me l[ao]s puede mandar/i, 'Marta López 98765411, Luis López 98765422, Karla López 98765433'],
+    [/este medio|gestionar/i, 'Todo por este medio'],
+    [/cu[aá]l le queda|qu[eé] plan|cu[aá]l prefiere/i, u.has('id') ? c.plan : 'Ese está bien'],
+    [/identidad|dni/i, '0801199000000'], [/tel[eé]fono|celular/i, '99990000'],
+    [/nombre/i, c.nombre + ' Andrés López Prueba'],
+    [/cu[aá]nto tiempo|cu[aá]ntos (?:años|meses)|desde cu[aá]ndo/i, '6 años'], [/constancia/i, 'Sí tengo'], [/hijos/i, 'Tengo 2'], [/cu[aá]nto paga/i, '3000 al mes'], [/propia|alquila/i, 'Alquilo'],
+    [/direcci[oó]n|d[oó]nde vive|d[oó]nde queda su casa/i, 'Barrio Abajo, frente a la pulpería La Esperanza, casa verde'],
+    [/escuela|c[oó]mo se llama el lugar|en qu[eé] lugar|d[oó]nde trabaja|finca/i, c.lugar],
+    [/dedica|trabajo tiene|en qu[eé] trabaja/i, c.trabajo],
+    [/cu[aá]nto (?:gana|es su)|ingreso/i, '18 mil'], 
+    [/pr[eé]stamo|deuda/i, 'No'], [/central/i, 'No'], [/usar/i, 'Yo la voy a usar'],
+    [/ciudad|de d[oó]nde/i, c.empresa === 'La Roca' ? 'Comayagua' : 'La Libertad'], [/contado|cr[eé]dito/i, 'Al crédito'],
+    [/presupuesto|cuota/i, 'Como 8 mil al mes'], [/color/i, 'Negra'], [/modelo|gusta|esta es|busca/i, 'Sí, esa'],
+  ];
+  for (const [r, a] of R) if (r.test(q)) { if (/identidad/.test(r.source)) u.add('id'); return a; }
+  return 'Sí';
+}
+AUTO.forEach((q,ix)=>{const x=document.createElement('button');x.type='button';const y=document.createElement('b'),z=document.createElement('span');y.textContent=ix?'Moto al crédito':'Tele al crédito';z.textContent=q.empresa+', de principio a fin';x.append(y,z);x.onclick=async()=>{limpia();$('e').value=q.empresa;nombre=q.nombre;const k=corrida,u=new Set(),ini=[...q.inicio];if(innerWidth<800)document.querySelector('.tel').scrollIntoView({block:'start'});let m=ini.shift();
+for(let n=0;n<34;n++){const antes=h.length,fin=await turno(m,k);if(k!==corrida||h.length<=antes)return;if(fin)return;await pausa();if(k!==corrida)return;const ub=h.filter(a=>a.k==='bot').at(-1)?.t||'';m=ini.length?ini.shift():contesta(ub,q,u)}
+mas('av','Se detuvo aquí sin llegar al cierre. Siga usted o copie la conversación.')};$('auto').append(x)});
 $('f').onsubmit=e=>{e.preventDefault();const t=$('t').value.trim();if(!t||ocupado)return;$('t').value='';turno(t,corrida)};
 $('r').onclick=limpia;$('e').onchange=limpia;
 const texto=max=>{const L=h.filter(m=>m.k!=='av'&&m.k!=='real').map(m=>({cliente:'Cliente: ',bot:'Bot: ',foto:'Bot mandó foto: ',ven:'Pasó al vendedor: '})[m.k]+(m.k==='foto'?D.fotos[m.t-1][0]:m.t));let c=L.join('\n');if(max&&c.length>max)c='(últimos mensajes)\n'+c.slice(-max);return 'Prueba del bot\nProbó: '+($('q').value.trim()||'sin nombre')+'\nPágina: '+$('e').value+'\nCorrección: '+($('k').value.trim()||'(ninguna)')+'\n\n'+c};
