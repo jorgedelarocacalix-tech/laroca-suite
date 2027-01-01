@@ -23,9 +23,21 @@ self.addEventListener('push', function (e) {
   e.waitUntil(self.registration.showNotification(title, options));
 });
 
+// Las alertas entran por CaliFon: ahí está la sesión. Si sigue abierta pasa directo a la app; si no, pide la
+// clave una sola vez y luego lleva a donde iba la alerta (Jorge, 1 ene 2027).
+function porCaliFon(u) {
+  var d = new URL(u, self.registration.scope), s = new URL(self.registration.scope);
+  if (d.origin === s.origin && d.pathname.indexOf('/crm/') === 0) return new URL('./?ir=crm', s).href;
+  if (d.hostname === 'larocaarqueos-production.up.railway.app') {
+    var sec = d.hash.slice(1);
+    return new URL('./?ir=arqueos' + (/^[a-zA-Z]+$/.test(sec) ? '&sec=' + sec : ''), s).href;
+  }
+  return d.href;
+}
+
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
-  var url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  var url = porCaliFon((e.notification.data && e.notification.data.url) || './');
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientsArr) {
       for (var i = 0; i < clientsArr.length; i++) {
